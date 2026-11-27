@@ -6,17 +6,17 @@ and never places orders. Full spec: [docs/PLAN.md](docs/PLAN.md).
 
 ## Commands
 
-| Command | Does |
-| --- | --- |
-| `npm run dev` | Start the dev server |
-| `npm run build` | Typecheck (`tsc -b`) and build to `dist/` |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | ESLint, zero warnings allowed |
-| `npm run typecheck` | `tsc -b --noEmit` |
-| `npm run test` | Run the Vitest suite once |
-| `npm run test:watch` | Vitest in watch mode |
-| `npm run format` | Prettier, write |
-| `npm run format:check` | Prettier, check only (used in CI) |
+| Command                | Does                                      |
+| ---------------------- | ----------------------------------------- |
+| `npm run dev`          | Start the dev server                      |
+| `npm run build`        | Typecheck (`tsc -b`) and build to `dist/` |
+| `npm run preview`      | Preview the production build locally      |
+| `npm run lint`         | ESLint, zero warnings allowed             |
+| `npm run typecheck`    | `tsc -b --noEmit`                         |
+| `npm run test`         | Run the Vitest suite once                 |
+| `npm run test:watch`   | Vitest in watch mode                      |
+| `npm run format`       | Prettier, write                           |
+| `npm run format:check` | Prettier, check only (used in CI)         |
 
 ## Conventions
 
@@ -49,7 +49,7 @@ Every feature goes through the same four steps, each in its own branch:
 
 ## Phases
 
-0. Foundation — scaffold, Supabase projects, Google OAuth allowlist, Vercel, CI. *(in progress)*
+0. Foundation — scaffold, Supabase projects, Google OAuth allowlist, Vercel, CI. _(in progress)_
 1. Core journal — accounts, trading days, trades, check-ins, derived values, ratings.
 2. Screenshots — HTF/MTF/LTF/outcome image slots, paste/drag upload, WebP compression.
 3. Trade list and calendar — filters, sort, month view.
