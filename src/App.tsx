@@ -4,6 +4,7 @@ import { AuthGate } from './auth/AuthGate';
 import { AuthProvider } from './auth/AuthProvider';
 import { queryClient } from './data/queryClient';
 import { AccountsPage } from './features/accounts/AccountsPage';
+import { ReviewPage } from './features/aiReview/ReviewPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 import { ImportPage } from './features/import/ImportPage';
 import { KeepImportPage } from './features/keepImport/KeepImportPage';
@@ -26,6 +27,7 @@ export function AppRoutes() {
         <Route path="trades" element={<TradeListPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="review" element={<ReviewPage />} />
         <Route path="import" element={<ImportPage />} />
         <Route path="import/keep" element={<KeepImportPage />} />
         <Route path="trades/:tradeId" element={<EditTradePage />} />

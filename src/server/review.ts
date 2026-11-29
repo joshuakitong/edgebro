@@ -83,7 +83,9 @@ export function buildReviewInput(
     trades.length > rows.length ? ` (latest ${rows.length} of ${trades.length})` : ''
   }`;
   const body = rows.map((t, i) => {
-    const missed = (Object.keys(CHECKS) as CheckKey[]).filter((k) => !t.checks[k]).map((k) => CHECKS[k]);
+    const missed = (Object.keys(CHECKS) as CheckKey[])
+      .filter((k) => !t.checks[k])
+      .map((k) => CHECKS[k]);
     const tags = t.tagIds.map(label);
     const lines = [
       `#${i + 1} ${t.date} ${nyTime(t.opened_at)} NY · ${t.direction} ${t.order_type} · result ${t.result ?? 'open'}${
@@ -107,7 +109,12 @@ export function buildReviewInput(
 
 function isPoint(v: unknown): v is ReviewPoint {
   const p = v as ReviewPoint;
-  return !!p && typeof p.title === 'string' && typeof p.evidence === 'string' && typeof p.suggestion === 'string';
+  return (
+    !!p &&
+    typeof p.title === 'string' &&
+    typeof p.evidence === 'string' &&
+    typeof p.suggestion === 'string'
+  );
 }
 
 export function parseReview(text: string): Review {

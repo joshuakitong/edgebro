@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildReviewInput, MAX_REVIEW_TRADES, parseReview, type ReviewTrade } from './review';
 
-const all = { check_bias: true, check_poi: true, check_entry_model: true, check_killzone: true, check_rr: true };
+const all = {
+  check_bias: true,
+  check_poi: true,
+  check_entry_model: true,
+  check_killzone: true,
+  check_rr: true,
+};
 
 const trade = (o: Partial<ReviewTrade>): ReviewTrade => ({
   id: 't',
@@ -37,9 +43,15 @@ const labels: Record<string, string> = { m1: 'Chased price', e1: 'FOMO' };
 
 describe('buildReviewInput', () => {
   it('writes one compact block per trade with NY time, misses, tags, emotions and clipped journals', () => {
-    const text = buildReviewInput([trade({})], (id) => labels[id], { from: '2026-11-01', to: null, mode: 'live' });
+    const text = buildReviewInput([trade({})], (id) => labels[id], {
+      from: '2026-11-01',
+      to: null,
+      mode: 'live',
+    });
     expect(text).toContain('Period: 2026-11-01 to today · live trades · 1 trades');
-    expect(text).toContain('#1 2026-11-12 8:32 AM NY · sell market · result full_sl (-1R) · rating A- · killzone NY open · POI FVG');
+    expect(text).toContain(
+      '#1 2026-11-12 8:32 AM NY · sell market · result full_sl (-1R) · rating A- · killzone NY open · POI FVG',
+    );
     expect(text).toContain('missed checks: High-probability POI');
     expect(text).toContain('tags: Chased price');
     expect(text).toContain('pre emotions: FOMO');
@@ -50,7 +62,9 @@ describe('buildReviewInput', () => {
 
   it('keeps only the latest trades when there are too many, oldest first', () => {
     const many = Array.from({ length: MAX_REVIEW_TRADES + 5 }, (_, i) =>
-      trade({ date: `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}` }),
+      trade({
+        date: `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`,
+      }),
     );
     const text = buildReviewInput(many, (id) => labels[id], { from: null, to: null, mode: 'live' });
     expect(text).toContain(`(latest ${MAX_REVIEW_TRADES} of ${MAX_REVIEW_TRADES + 5})`);

@@ -22,19 +22,19 @@ export function AppLayout() {
           <NavLink to="/" className="text-base font-semibold">
             EdgeBro
           </NavLink>
-          <nav className="hidden min-w-0 flex-1 items-center gap-1 md:flex">
+          <nav className="hidden min-w-0 flex-1 items-center gap-1 lg:flex">
             {NAV.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} className={link}>
                 {item.label}
               </NavLink>
             ))}
           </nav>
-          <div className="flex-1 md:hidden" />
-          <span className="hidden truncate text-muted lg:block">{email}</span>
+          <div className="flex-1 lg:hidden" />
+          <span className="hidden truncate text-muted xl:block">{email}</span>
           <Button
             variant="ghost"
             size="sm"
-            className="hidden md:inline-flex"
+            className="hidden lg:inline-flex"
             onClick={() => void signOut()}
           >
             Sign out
@@ -42,7 +42,7 @@ export function AppLayout() {
           <Button
             variant="ghost"
             size="sm"
-            className="md:hidden"
+            className="lg:hidden"
             aria-expanded={menu}
             aria-controls="mobile-nav"
             onClick={() => setMenu((m) => !m)}
@@ -53,7 +53,7 @@ export function AppLayout() {
         {menu && (
           <nav
             id="mobile-nav"
-            className="flex flex-col gap-1 border-t border-border px-4 py-3 md:hidden"
+            className="flex flex-col gap-1 border-t border-border px-4 py-3 lg:hidden"
           >
             {NAV.map((item) => (
               <NavLink

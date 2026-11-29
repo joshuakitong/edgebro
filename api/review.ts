@@ -133,9 +133,15 @@ export async function POST(request: Request): Promise<Response> {
     post_journal: r.post_journal,
     trade_management: r.trade_management,
     notes: r.notes,
-    checkins: [...r.trade_checkins].sort((a, b) => a.at.localeCompare(b.at)).map((c) => c.body ?? ''),
+    checkins: [...r.trade_checkins]
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .map((c) => c.body ?? ''),
   }));
-  const input = buildReviewInput(reviewTrades, (id) => labels.get(id) ?? 'unknown tag', { from, to, mode });
+  const input = buildReviewInput(reviewTrades, (id) => labels.get(id) ?? 'unknown tag', {
+    from,
+    to,
+    mode,
+  });
 
   const anthropic = new Anthropic();
   let message;
@@ -153,14 +159,19 @@ export async function POST(request: Request): Promise<Response> {
       messages: [{ role: 'user', content: input }],
     });
   } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) return json(429, { error: 'Claude is busy; try again in a minute.' });
-    if (e instanceof Anthropic.AuthenticationError) return json(503, { error: 'ANTHROPIC_API_KEY is invalid.' });
-    if (e instanceof Anthropic.APIError) return json(502, { error: `Claude API error ${e.status}: ${e.message}` });
+    if (e instanceof Anthropic.RateLimitError)
+      return json(429, { error: 'Claude is busy; try again in a minute.' });
+    if (e instanceof Anthropic.AuthenticationError)
+      return json(503, { error: 'ANTHROPIC_API_KEY is invalid.' });
+    if (e instanceof Anthropic.APIError)
+      return json(502, { error: `Claude API error ${e.status}: ${e.message}` });
     throw e;
   }
 
-  if (message.stop_reason === 'refusal') return json(502, { error: 'Claude declined this review.' });
-  if (message.stop_reason === 'max_tokens') return json(502, { error: 'The review ran too long; pick a shorter period.' });
+  if (message.stop_reason === 'refusal')
+    return json(502, { error: 'Claude declined this review.' });
+  if (message.stop_reason === 'max_tokens')
+    return json(502, { error: 'The review ran too long; pick a shorter period.' });
   const text = message.content.find((b) => b.type === 'text');
   if (!text || text.type !== 'text') return json(502, { error: 'Claude returned no review.' });
 
@@ -187,5 +198,10 @@ export async function POST(request: Request): Promise<Response> {
     .single();
   if (saved.error) return json(500, { error: saved.error.message });
 
-  return json(200, { id: saved.data.id, created_at: saved.data.created_at, review, trade_count: rows.length });
+  return json(200, {
+    id: saved.data.id,
+    created_at: saved.data.created_at,
+    review,
+    trade_count: rows.length,
+  });
 }
