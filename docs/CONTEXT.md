@@ -1,0 +1,101 @@
+# EdgeBro — Context
+
+Domain knowledge and decisions behind the plan. **`docs/PLAN.md` stays the source of truth for
+scope and phases** — this file is the "why" and the detail that doesn't fit there. Read both at
+the start of a session.
+
+## Who this is for
+
+Single user: Joshua (joshuakitong@gmail.com). Trades XAUUSD on an FTMO account via MT5, mainly
+the NY open killzone, set-and-forget with scheduled check-ins. Also backtests. EdgeBro replaces
+a Google Keep journal and is modeled on EdgeFlo's trade journal page: trade details on the left;
+HTF/MTF/LTF chart slots, review/reflection, mistakes, and entry/exit emotions on the right.
+
+## Done so far
+
+- **Scaffold (feature 01)** merged to `main`.
+- **Supabase:** two projects, `edgebro-dev` and `edgebro-prod` (Singapore). Google provider
+  enabled in both, sharing one Google "Web application" OAuth client whose redirect URIs are
+  both Supabase callback URLs.
+- **Google Auth Platform app is in Testing mode**, with only the one email as a test user. The
+  app must still enforce its own allowlist (email check + RLS) regardless, since Testing mode
+  status can change.
+- **Vercel:** project imported; Production env vars point at `edgebro-prod`, Preview/Development
+  at `edgebro-dev`.
+- **`.env.local` has dev values.** `VITE_SUPABASE_ANON_KEY` holds the new publishable key
+  (`sb_publishable_...`) — Supabase is deprecating legacy anon keys. The secret key
+  (`sb_secret_...`) must never go in client code or `.env.local`.
+
+## Workflow rules (binding from now on)
+
+Every feature: **plan → execute → test → deploy**.
+
+1. **Plan** — write `docs/features/NN-slug.md` (goal, acceptance criteria, data changes, screens,
+   tests) and **wait for approval** before writing any code.
+2. **Execute** — on branch `feat/<slug>`, open a PR. **Never push directly to `main`** — feature
+   01 did, as a one-off bootstrap exception for an empty repo; don't repeat it.
+3. **Test** — CI green, plus a manual check of the Vercel preview against the spec's acceptance
+   criteria.
+4. **Deploy** — merge happens on the user's go-ahead. Migrations go to `edgebro-prod` only after
+   explicit OK.
+
+Ask before changing the data model outside the current feature's scope.
+
+## Journal template (Keep), verbatim, with meanings
+
+**Trend bias:** `HTF(4h)-bias` / `MTF(1h)-bias` / `LTF(15m)-bias` — Bullish / Bearish /
+Consolidating.
+
+**Trade:**
+
+| Keep field | Meaning                                                                                                                                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| O          | Order type (Market Execute / Buy Limit / Sell Limit)                                                                                                                                                                                       |
+| LS         | Lot size (quick picks 0.67 / 0.8 / 1 / 1.25 / 1.33, any number allowed)                                                                                                                                                                    |
+| E          | Entry price                                                                                                                                                                                                                                |
+| SL / TP    | Written as **distance** in price dollars (entry 4000, SL 3990, TP 4020 → SL: 10, TP: 20). Store prices; show price and distance both ways; typing either derives the other. Also show pips (XAUUSD: $1 = 10 pips, pip size set per symbol) |
+
+**TA:**
+
+| Keep field | Meaning                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| B          | Trade bias                                                                                         |
+| POI        | Primary = timeframe + type (OB, FVG, SZ, DZ), e.g. "15m FVG"; secondary POI tag: FGZ 0.618 / 0.768 |
+| EM         | Entry model (liquidity sweep + market shift)                                                       |
+| EE         | Entries and exits reasoning (free text)                                                            |
+| HTFC       | Dropped — equals "bias alignment" in the rating checklist below                                    |
+| KZ         | Killzone (NY open / NY lunch / NY noon, editable list)                                             |
+| RR         | Derived from distances; warns under 2                                                              |
+| R          | Rating, auto-computed, never hand-picked                                                           |
+
+Plus: Notes, Pre-Journal, Check-in Journal (repeatable — "2nd Check-in…"), Result, Post-Journal.
+
+One trading day can hold several trades (e.g. a cancelled limit order, then a re-entry). Days
+hold the three biases plus a day note; trades sit under days.
+
+## Rules and lists
+
+- **Rating** — five checks: bias alignment, high-probability POI, entry model (liquidity sweep +
+  market shift), inside a killzone, RR ≥ 2. Unchecked count → grade: 0→A+, 1→A-, 2→B, 3→C+,
+  4→C-, 5→F. RR and killzone checks auto-tick from the trade's own fields; the trade page shows
+  which checks were missed.
+- **Results** — Full TP, Partial TP, BE, Partial SL, Full SL, Cancelled. Cancelled keeps its
+  plan, screenshots and journals, has no fill, and never counts in win rate.
+- **Backtest** — a checkbox ("Is this a backtest trade?") that asks for trade date _and_ time; no
+  emotion fields on backtests; backtest and live stats never mix.
+- **Emotions** (preset tags, no intensity score): calm, confident, patient, anxious, hesitant,
+  FOMO, frustrated, greedy, revenge, bored, relieved, satisfied. Captured pre-trade, per
+  check-in, and post-trade.
+- **Mistakes** (editable tags): entered outside killzone, chased price, moved SL without a rule,
+  closed early, oversized lot, skipped checklist, traded against HTF bias, traded over news.
+- Check-ins have a **"Moved exit level(s)"** checkbox that records old → new entry/SL/TP in an
+  adjustment history.
+- Also brought in from EdgeFlo: **"I followed my trade plan"** checkbox, **trade management**
+  free text, **previous/next trade** navigation.
+- **Screenshots** — four slots: HTF, MTF, LTF (plan) plus outcome with a timeframe the user
+  chooses. Paste-from-clipboard must work.
+- **Accounts** — new entries default to the most recent entry's account.
+- **Times** stored in UTC; shown in Philippine time with NY time alongside.
+- **Desktop first**, responsive enough for phone.
+- **Later phases (don't build yet):** MetriX CSV import, read-only MT5 EA auto-sync (never
+  trades), FTMO MetriX-style reports, Keep import, optional AI review of repeated mistakes.

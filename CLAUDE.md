@@ -2,21 +2,22 @@
 
 EdgeBro is a single-user web journal for XAUUSD trades (live and backtest), replacing a Google
 Keep journal with structured fields, screenshots and emotion tags. It is not a trading platform
-and never places orders. Full spec: [docs/PLAN.md](docs/PLAN.md).
+and never places orders. Full spec: [docs/PLAN.md](docs/PLAN.md). Domain detail, decisions and
+current setup state: [docs/CONTEXT.md](docs/CONTEXT.md) — read both at the start of a session.
 
 ## Commands
 
-| Command | Does |
-| --- | --- |
-| `npm run dev` | Start the dev server |
-| `npm run build` | Typecheck (`tsc -b`) and build to `dist/` |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | ESLint, zero warnings allowed |
-| `npm run typecheck` | `tsc -b --noEmit` |
-| `npm run test` | Run the Vitest suite once |
-| `npm run test:watch` | Vitest in watch mode |
-| `npm run format` | Prettier, write |
-| `npm run format:check` | Prettier, check only (used in CI) |
+| Command                | Does                                      |
+| ---------------------- | ----------------------------------------- |
+| `npm run dev`          | Start the dev server                      |
+| `npm run build`        | Typecheck (`tsc -b`) and build to `dist/` |
+| `npm run preview`      | Preview the production build locally      |
+| `npm run lint`         | ESLint, zero warnings allowed             |
+| `npm run typecheck`    | `tsc -b --noEmit`                         |
+| `npm run test`         | Run the Vitest suite once                 |
+| `npm run test:watch`   | Vitest in watch mode                      |
+| `npm run format`       | Prettier, write                           |
+| `npm run format:check` | Prettier, check only (used in CI)         |
 
 ## Conventions
 
@@ -35,11 +36,14 @@ Every feature goes through the same four steps, each in its own branch:
 
 1. **Plan** — in plan mode, write `docs/features/NN-<slug>.md` (goal, acceptance criteria, data
    changes, screens, tests) and get it approved before writing code.
-2. **Execute** — on branch `feat/<slug>`, implement to the spec, open a PR.
+2. **Execute** — on branch `feat/<slug>`, implement to the spec, open a PR. Never push directly
+   to `main` (the scaffold did, as a one-off bootstrap exception; don't repeat it).
 3. **Test** — CI runs lint, typecheck, test, build (Playwright once it exists); check the Vercel
    preview against the spec's acceptance criteria.
-4. **Deploy** — merge to `main`, Vercel deploys. Apply any Supabase migration to prod only after
-   explicit go-ahead, then tick the feature in `docs/PLAN.md`.
+4. **Deploy** — merge to `main` on the user's go-ahead; Vercel deploys. Apply any Supabase
+   migration to prod only after explicit go-ahead, then tick the feature in `docs/PLAN.md`.
+
+Ask before changing the data model outside the current feature's scope.
 
 ## Guardrails
 
@@ -49,7 +53,7 @@ Every feature goes through the same four steps, each in its own branch:
 
 ## Phases
 
-0. Foundation — scaffold, Supabase projects, Google OAuth allowlist, Vercel, CI. *(in progress)*
+0. Foundation — scaffold, Supabase projects, Google OAuth allowlist, Vercel, CI. _(in progress)_
 1. Core journal — accounts, trading days, trades, check-ins, derived values, ratings.
 2. Screenshots — HTF/MTF/LTF/outcome image slots, paste/drag upload, WebP compression.
 3. Trade list and calendar — filters, sort, month view.
