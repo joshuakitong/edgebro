@@ -1,4 +1,4 @@
-import type { Bias } from '../domain/trade';
+import type { Bias, Direction, Grade, OrderType, Result } from '../domain/trade';
 
 export const ACCOUNT_TYPES = {
   ftmo_phase1: 'FTMO Phase 1',
@@ -68,3 +68,56 @@ export type AccountInput = Pick<
   Account,
   'name' | 'type' | 'platform' | 'mt5_login' | 'starting_balance' | 'currency'
 >;
+
+export interface Trade {
+  id: string;
+  trading_day_id: string;
+  symbol: string;
+  order_type: OrderType;
+  direction: Direction;
+  lot_size: number | null;
+  entry: number | null;
+  sl: number | null;
+  tp: number | null;
+  trade_bias: Bias | null;
+  poi_tf: string | null;
+  poi_type: string | null;
+  poi_note: string | null;
+  entry_model: string | null;
+  entries_exits: string | null;
+  killzone: string | null;
+  trade_management: string | null;
+  notes: string | null;
+  pre_journal: string | null;
+  post_journal: string | null;
+  result: Result | null;
+  opened_at: string | null;
+  closed_at: string | null;
+  exit_price: number | null;
+  pnl: number | null;
+  fees: number | null;
+  swap: number | null;
+  r_multiple: number | null;
+  rating: Grade | null;
+  check_bias: boolean;
+  check_poi: boolean;
+  check_entry_model: boolean;
+  check_killzone: boolean;
+  check_rr: boolean;
+  followed_plan: boolean | null;
+  mt5_position_id: string | null;
+  is_draft: boolean;
+  created_at: string;
+}
+
+export type TradeColumns = Omit<Trade, 'id' | 'created_at'>;
+
+export interface TradeDetail extends Trade {
+  trade_tags: { tag_id: string }[];
+  journal_emotions: {
+    tag_id: string;
+    phase: 'pre' | 'checkin' | 'post';
+    checkin_id: string | null;
+  }[];
+  trading_day: TradingDay;
+}

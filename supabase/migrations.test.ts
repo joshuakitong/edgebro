@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { PGlite } from '@electric-sql/pglite';
+import type { PGlite, Transaction } from '@electric-sql/pglite';
 import { asUser, freshDb, OWNER, STRANGER } from './test/db.ts';
 
 let db: PGlite;
@@ -95,6 +95,93 @@ describe('trading_days', () => {
       return tx.query('select * from public.trading_days');
     });
     expect(rows).toHaveLength(0);
+  });
+});
+
+describe('trades', () => {
+  async function setup(tx: Transaction) {
+    await tx.query('select public.ensure_default_tags()');
+    const acc = await tx.query<{ id: string }>(
+      "insert into public.accounts (name, type) values ('Trades', 'ftmo_phase1') returning id",
+    );
+    const day = await tx.query<{ id: string }>(
+      "insert into public.trading_days (account_id, date) values ($1, '2026-11-12') returning id",
+      [acc.rows[0].id],
+    );
+    const trade = await tx.query<{ id: string }>(
+      "insert into public.trades (trading_day_id, order_type, direction, entry, sl, tp) values ($1, 'sell_limit', 'sell', 4000, 4010, 3980) returning id",
+      [day.rows[0].id],
+    );
+    const tag = async (kind: string, label: string) =>
+      (
+        await tx.query<{ id: string }>(
+          'select id from public.tags where kind = $1 and label = $2',
+          [kind, label],
+        )
+      ).rows[0].id;
+    return { trade: trade.rows[0].id, day: day.rows[0].id, tag };
+  }
+
+  it('replaces tag links and pre/post emotions atomically', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const { trade, tag } = await setup(tx);
+      const sweep = await tag('confluence', 'Liquidity sweep');
+      const chased = await tag('mistake', 'Chased price');
+      const calm = await tag('emotion', 'Calm');
+      const fomo = await tag('emotion', 'FOMO');
+
+      await tx.query('select public.set_trade_links($1, $2, $3, $4)', [
+        trade,
+        [sweep, chased],
+        [calm],
+        [fomo],
+      ]);
+      await tx.query('select public.set_trade_links($1, $2, $3, $4)', [
+        trade,
+        [sweep],
+        [calm, fomo],
+        [],
+      ]);
+
+      const tags = await tx.query('select tag_id from public.trade_tags where trade_id = $1', [
+        trade,
+      ]);
+      const emotions = await tx.query<{ phase: string }>(
+        'select phase from public.journal_emotions where trade_id = $1 order by phase',
+        [trade],
+      );
+      expect(tags.rows).toEqual([{ tag_id: sweep }]);
+      expect(emotions.rows.map((r) => r.phase)).toEqual(['pre', 'pre']);
+      await tx.query("delete from public.accounts where name = 'Trades'");
+    });
+  });
+
+  it('requires a checkin_id exactly when the phase is checkin', async () => {
+    await expect(
+      asUser(db, OWNER, async (tx) => {
+        const { trade, tag } = await setup(tx);
+        await tx.query(
+          "insert into public.journal_emotions (trade_id, phase, tag_id) values ($1, 'checkin', $2)",
+          [trade, await tag('emotion', 'Calm')],
+        );
+      }),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it('removes trades and their links with the day', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const { trade, day, tag } = await setup(tx);
+      await tx.query('select public.set_trade_links($1, $2, $3, $4)', [
+        trade,
+        [await tag('mistake', 'Closed early')],
+        [],
+        [],
+      ]);
+      await tx.query('delete from public.trading_days where id = $1', [day]);
+      const left = await tx.query('select * from public.trade_tags where trade_id = $1', [trade]);
+      expect(left.rows).toHaveLength(0);
+      await tx.query("delete from public.accounts where name = 'Trades'");
+    });
   });
 });
 
