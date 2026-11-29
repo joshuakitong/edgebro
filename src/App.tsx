@@ -6,6 +6,7 @@ import { queryClient } from './data/queryClient';
 import { AccountsPage } from './features/accounts/AccountsPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 import { ImportPage } from './features/import/ImportPage';
+import { KeepImportPage } from './features/keepImport/KeepImportPage';
 import { ReportsPage } from './features/reports/ReportsPage';
 import { SettingsPage } from './features/tags/SettingsPage';
 import { DayPage } from './features/journal/DayPage';
@@ -26,6 +27,7 @@ export function AppRoutes() {
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="import" element={<ImportPage />} />
+        <Route path="import/keep" element={<KeepImportPage />} />
         <Route path="trades/:tradeId" element={<EditTradePage />} />
         <Route path="accounts" element={<AccountsPage />} />
         <Route path="settings" element={<SettingsPage />} />

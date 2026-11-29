@@ -69,7 +69,14 @@ export function ImportPage() {
 
   return (
     <>
-      <PageHeader title="Import" />
+      <PageHeader
+        title="Import"
+        actions={
+          <Link to="/import/keep" className="text-sm text-muted hover:text-text">
+            Keep notes →
+          </Link>
+        }
+      />
       <p className="mb-6 max-w-2xl text-muted">
         Upload your FTMO MetriX trading journal (MetriX → Trading Journal → Export → CSV). Each deal
         is matched to a journaled trade on the same account, symbol and direction opened within 5
