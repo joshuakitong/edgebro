@@ -1,14 +1,22 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Route, Routes } from 'react-router';
 import { AuthGate } from './auth/AuthGate';
 import { AuthProvider } from './auth/AuthProvider';
+import { queryClient } from './data/queryClient';
+import { AccountsPage } from './features/accounts/AccountsPage';
+import { JournalPage } from './features/journal/JournalPage';
 import { AppLayout } from './layout/AppLayout';
-import { Card } from './ui/Card';
+import { EmptyState } from './ui/states';
 
-function Home() {
+export function AppRoutes() {
   return (
-    <Card>
-      <h2 className="text-base font-semibold">Nothing journaled yet</h2>
-      <p className="mt-1 text-muted">Accounts and trades arrive in the next features.</p>
-    </Card>
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route index element={<JournalPage />} />
+        <Route path="accounts" element={<AccountsPage />} />
+        <Route path="*" element={<EmptyState title="Page not found" />} />
+      </Route>
+    </Routes>
   );
 }
 
@@ -16,9 +24,11 @@ function App() {
   return (
     <AuthProvider>
       <AuthGate>
-        <AppLayout>
-          <Home />
-        </AppLayout>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </QueryClientProvider>
       </AuthGate>
     </AuthProvider>
   );
