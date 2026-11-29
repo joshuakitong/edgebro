@@ -195,6 +195,14 @@ function FilterBar({
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-muted">Rating</span>
+        <Chip
+          tone="warn"
+          selected={filters.drafts}
+          onClick={() => update({ drafts: !filters.drafts })}
+          className="order-last"
+        >
+          Imported drafts only
+        </Chip>
         {GRADES.map((g) => (
           <Chip
             key={g}

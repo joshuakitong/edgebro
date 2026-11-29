@@ -123,6 +123,7 @@ export function useTradeList(f: TradeFilters) {
       if (f.from) q = q.gte('trading_day.date', f.from);
       if (f.to) q = q.lte('trading_day.date', f.to);
       if (f.killzone) q = q.eq('killzone', f.killzone);
+      if (f.drafts) q = q.eq('is_draft', true);
       if (f.ratings.length) q = q.in('rating', f.ratings);
       const results = f.results.filter((r) => r !== 'open');
       if (f.results.includes('open')) {
