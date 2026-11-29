@@ -185,6 +185,87 @@ describe('trades', () => {
   });
 });
 
+describe('check-ins', () => {
+  async function trade(tx: Transaction) {
+    await tx.query('select public.ensure_default_tags()');
+    const acc = await tx.query<{ id: string }>(
+      "insert into public.accounts (name, type) values ('Checkins', 'ftmo_phase1') returning id",
+    );
+    const day = await tx.query<{ id: string }>(
+      "insert into public.trading_days (account_id, date) values ($1, '2026-11-13') returning id",
+      [acc.rows[0].id],
+    );
+    return (
+      await tx.query<{ id: string }>(
+        "insert into public.trades (trading_day_id, order_type, direction, entry, sl, tp) values ($1, 'buy_limit', 'buy', 4000, 3990, 4020) returning id",
+        [day.rows[0].id],
+      )
+    ).rows[0].id;
+  }
+
+  const levels = (tx: Transaction, id: string) =>
+    tx
+      .query<{ entry: string; sl: string; tp: string }>(
+        'select entry::float8::text as entry, sl::float8::text as sl, tp::float8::text as tp from public.trades where id = $1',
+        [id],
+      )
+      .then((r) => r.rows[0]);
+
+  it('applies moved levels once and logs each change', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const id = await trade(tx);
+      const calm = (
+        await tx.query<{ id: string }>("select id from public.tags where label = 'Calm'")
+      ).rows[0].id;
+      const checkin = (
+        await tx.query<{ id: string }>(
+          'select public.save_checkin($1, null, now(), $2, $3, null, 4000, null) as id',
+          [id, 'SL to BE after 1R', [calm]],
+        )
+      ).rows[0].id;
+
+      expect(await levels(tx, id)).toEqual({ entry: '4000', sl: '4000', tp: '4020' });
+      const adj = await tx.query<{ field: string; old_value: string; new_value: string }>(
+        'select field, old_value::float8::text as old_value, new_value::float8::text as new_value from public.trade_adjustments where trade_id = $1',
+        [id],
+      );
+      expect(adj.rows).toEqual([{ field: 'sl', old_value: '3990', new_value: '4000' }]);
+
+      await tx.query(
+        "select public.save_checkin($1, $2, now(), 'edited', '{}', null, 3000, null)",
+        [id, checkin],
+      );
+      expect((await levels(tx, id)).sl).toBe('4000');
+      const emotions = await tx.query(
+        'select * from public.journal_emotions where checkin_id = $1',
+        [checkin],
+      );
+      expect(emotions.rows).toHaveLength(0);
+
+      await tx.query("delete from public.accounts where name = 'Checkins'");
+    });
+  });
+
+  it('restores levels when the check-in that moved them is deleted', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const id = await trade(tx);
+      const checkin = (
+        await tx.query<{ id: string }>(
+          "select public.save_checkin($1, null, now(), 'trail', '{}', null, 3995, 4030) as id",
+          [id],
+        )
+      ).rows[0].id;
+      await tx.query('select public.delete_checkin($1)', [checkin]);
+      expect(await levels(tx, id)).toEqual({ entry: '4000', sl: '3990', tp: '4020' });
+      const adj = await tx.query('select * from public.trade_adjustments where trade_id = $1', [
+        id,
+      ]);
+      expect(adj.rows).toHaveLength(0);
+      await tx.query("delete from public.accounts where name = 'Checkins'");
+    });
+  });
+});
+
 describe('accounts RLS', () => {
   it('lets the owner insert and read their own accounts', async () => {
     await asUser(db, OWNER, (tx) =>

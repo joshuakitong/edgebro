@@ -121,3 +121,23 @@ export interface TradeDetail extends Trade {
   }[];
   trading_day: TradingDay;
 }
+
+export interface Adjustment {
+  id: string;
+  trade_id: string;
+  checkin_id: string | null;
+  at: string;
+  field: 'entry' | 'sl' | 'tp';
+  old_value: number | null;
+  new_value: number | null;
+}
+
+export interface Checkin {
+  id: string;
+  trade_id: string;
+  at: string;
+  body: string | null;
+  moved_levels: boolean;
+  journal_emotions: { tag_id: string }[];
+  trade_adjustments: Adjustment[];
+}
