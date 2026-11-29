@@ -29,17 +29,21 @@ current setup state: [docs/CONTEXT.md](docs/CONTEXT.md) — read both at the sta
   never stored twice.
 - No secrets in the repo. `.env.local` holds `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` and
   is gitignored; `.env.example` documents the keys with empty values.
+- UI: Tailwind CSS, dark theme only, clean and simple. Use the theme tokens in `src/index.css`,
+  not raw colour values; shared components live in `src/ui/`. Full rules in `docs/CONTEXT.md`
+  under "UI/UX".
 
 ## Workflow
 
 Every feature goes through the same four steps, each in its own branch:
 
 1. **Plan** — in plan mode, write `docs/features/NN-<slug>.md` (goal, acceptance criteria, data
-   changes, screens, tests) and get it approved before writing code.
-2. **Execute** — on branch `feat/<slug>`, implement to the spec, open a PR. Never push directly
-   to `main` (the scaffold did, as a one-off bootstrap exception; don't repeat it).
-3. **Test** — CI runs lint, typecheck, test, build (Playwright once it exists); check the Vercel
-   preview against the spec's acceptance criteria.
+   changes, UI/UX with a wireframe and states per screen, tests) and get it approved before
+   writing code.
+2. **Execute** — on branch `feat/<slug>`, implement to the spec, UI included, open a PR. Never
+   push directly to `main` (the scaffold did, as a one-off bootstrap exception; don't repeat it).
+3. **Test** — CI runs lint, typecheck, test, build, Playwright; check the Vercel preview against
+   the spec's acceptance criteria at desktop and phone width.
 4. **Deploy** — merge to `main` on the user's go-ahead; Vercel deploys. Apply any Supabase
    migration to prod only after explicit go-ahead, then tick the feature in `docs/PLAN.md`.
 
@@ -53,8 +57,9 @@ Ask before changing the data model outside the current feature's scope.
 
 ## Phases
 
-0. Foundation — scaffold, Supabase projects, Google OAuth allowlist, Vercel, CI. _(in progress)_
-1. Core journal — accounts, trading days, trades, check-ins, derived values, ratings.
+0. Foundation — scaffold, Supabase projects, Google OAuth allowlist, Vercel, CI. _(done)_
+1. Core journal — UI foundation, accounts, trading days, trades, check-ins, derived values,
+   ratings. _(next)_
 2. Screenshots — HTF/MTF/LTF/outcome image slots, paste/drag upload, WebP compression.
 3. Trade list and calendar — filters, sort, month view.
 4. FTMO CSV import — MetriX export, auto-match to journaled trades.

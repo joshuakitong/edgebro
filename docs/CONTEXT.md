@@ -13,7 +13,11 @@ HTF/MTF/LTF chart slots, review/reflection, mistakes, and entry/exit emotions on
 
 ## Done so far
 
-- **Scaffold (feature 01)** merged to `main`.
+- **Phase 0 is done** (2026-11-30). Scaffold (feature 01) and auth (feature 02) are merged to
+  `main`. Sign-in, sign-out and rejection of other Google accounts are verified on production
+  (`https://edgebro.vercel.app`).
+- **Migration `is_authorized_user()`** is applied to `edgebro-prod`. Every RLS policy from Phase 1
+  on calls it together with `user_id = auth.uid()`.
 - **Supabase:** two projects, `edgebro-dev` and `edgebro-prod` (Singapore). Google provider
   enabled in both, sharing one Google "Web application" OAuth client whose redirect URIs are
   both Supabase callback URLs.
@@ -25,21 +29,44 @@ HTF/MTF/LTF chart slots, review/reflection, mistakes, and entry/exit emotions on
 - **`.env.local` has dev values.** `VITE_SUPABASE_ANON_KEY` holds the new publishable key
   (`sb_publishable_...`) — Supabase is deprecating legacy anon keys. The secret key
   (`sb_secret_...`) must never go in client code or `.env.local`.
+- **`VITE_SUPABASE_URL` is the project's base URL** (`https://<ref>.supabase.co`), never the
+  `/auth/v1/callback` URL. The callback URL only belongs in Google Cloud Console. Using it as
+  the base URL broke sign-in once with "OAuth state parameter missing".
 
 ## Workflow rules (binding from now on)
 
 Every feature: **plan → execute → test → deploy**.
 
-1. **Plan** — write `docs/features/NN-slug.md` (goal, acceptance criteria, data changes, screens,
+1. **Plan** — write `docs/features/NN-slug.md` (goal, acceptance criteria, data changes, UI/UX,
    tests) and **wait for approval** before writing any code.
-2. **Execute** — on branch `feat/<slug>`, open a PR. **Never push directly to `main`** — feature
-   01 did, as a one-off bootstrap exception for an empty repo; don't repeat it.
+2. **Execute** — on branch `feat/<slug>`, build the data, logic **and UI** for the feature, then
+   open a PR. **Never push directly to `main`** — feature 01 did, as a one-off bootstrap
+   exception for an empty repo; don't repeat it.
 3. **Test** — CI green, plus a manual check of the Vercel preview against the spec's acceptance
-   criteria.
+   criteria, at desktop and phone width.
 4. **Deploy** — merge happens on the user's go-ahead. Migrations go to `edgebro-prod` only after
    explicit OK.
 
 Ask before changing the data model outside the current feature's scope.
+
+## UI/UX
+
+Decided 2026-11-30: UI is built with each feature, not saved for a polish pass at the end.
+
+- **Tailwind CSS**, utility classes in components. No other CSS framework or component library.
+- **Dark theme only.** Clean and simple: neutral near-black surfaces, one accent colour, plenty
+  of spacing, few borders. No light mode or theme toggle.
+- **Design tokens** (colours, radius, fonts) live in one place, the Tailwind theme in
+  `src/index.css`. Components use the tokens rather than raw colour values.
+- **Trading colours:** green for profit and bullish, red for loss and bearish, amber for
+  warnings (such as RR under 2), neutral for BE and cancelled.
+- **Numbers** (prices, lots, RR, P&L) use tabular figures so columns line up.
+- **Shared components** (button, input, select, card, tag chip) live in `src/ui/`. A feature
+  adds one there only when a second screen needs it.
+- **Each spec's UI/UX section** gives a wireframe per screen, its empty, loading, error and filled
+  states, and its layout at phone width.
+- **Accessible basics:** visible keyboard focus, labels on every input, colour is never the only
+  signal (a loss also shows a minus sign).
 
 ## Journal template (Keep), verbatim, with meanings
 

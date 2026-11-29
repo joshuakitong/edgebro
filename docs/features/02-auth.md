@@ -1,6 +1,6 @@
 # 02 — Supabase client, Google sign-in and allowlist
 
-Phase 0 — Foundation · Branch `feat/auth` · Status: **implemented, PR open — awaiting your review**
+Phase 0 — Foundation · Branch `feat/auth` (merged) · Status: **done — verified on production 2026-11-30**
 
 ## Goal
 
