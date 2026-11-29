@@ -7,6 +7,7 @@ import { AccountsPage } from './features/accounts/AccountsPage';
 import { SettingsPage } from './features/tags/SettingsPage';
 import { DayPage } from './features/journal/DayPage';
 import { JournalPage } from './features/journal/JournalPage';
+import { TradeListPage } from './features/tradeList/TradeListPage';
 import { EditTradePage, NewTradePage } from './features/trades/TradePage';
 import { AppLayout } from './layout/AppLayout';
 import { EmptyState } from './ui/states';
@@ -18,6 +19,7 @@ export function AppRoutes() {
         <Route index element={<JournalPage />} />
         <Route path="days/:dayId" element={<DayPage />} />
         <Route path="days/:dayId/trades/new" element={<NewTradePage />} />
+        <Route path="trades" element={<TradeListPage />} />
         <Route path="trades/:tradeId" element={<EditTradePage />} />
         <Route path="accounts" element={<AccountsPage />} />
         <Route path="settings" element={<SettingsPage />} />

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { unwrap } from './queryClient';
-import type { Trade, TradeColumns, TradeDetail } from './types';
+import type { TradeFilters } from '../features/tradeList/filters';
+import type { Trade, TradeColumns, TradeDetail, TradeListItem } from './types';
 
 const DETAIL_SELECT =
   '*, trade_tags(tag_id), journal_emotions(tag_id, phase, checkin_id), trading_day:trading_days(*, account:accounts(name, currency, type))';
@@ -103,6 +104,35 @@ export function useTradeNeighbors(trade: TradeDetail | undefined) {
       ]);
       const first = (r: typeof prev): Neighbor => (unwrap(r) as { id: string }[])[0] ?? null;
       return { prev: first(prev), next: first(next) };
+    },
+  });
+}
+
+export function useTradeList(f: TradeFilters) {
+  return useQuery({
+    queryKey: ['trades', 'list', f],
+    queryFn: async () => {
+      let q = supabase
+        .from('trades')
+        .select(
+          '*, trading_day:trading_days!inner(id, date, is_backtest, account_id, account:accounts(name))',
+        )
+        .eq('trading_day.is_backtest', f.mode === 'backtest')
+        .limit(2000);
+      if (f.account) q = q.eq('trading_day.account_id', f.account);
+      if (f.from) q = q.gte('trading_day.date', f.from);
+      if (f.to) q = q.lte('trading_day.date', f.to);
+      if (f.killzone) q = q.eq('killzone', f.killzone);
+      if (f.ratings.length) q = q.in('rating', f.ratings);
+      const results = f.results.filter((r) => r !== 'open');
+      if (f.results.includes('open')) {
+        q = q.or(
+          results.length ? `result.is.null,result.in.(${results.join(',')})` : 'result.is.null',
+        );
+      } else if (results.length) {
+        q = q.in('result', results);
+      }
+      return unwrap(await q) as TradeListItem[];
     },
   });
 }
