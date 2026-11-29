@@ -152,6 +152,8 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 
 **Done when:** you can re-enter the Nov 12 and Nov 13 Keep entries (including the cancelled order and the BE re-entry) with no information lost, and the derived-value module has unit tests.
 
+**Status: built, awaiting your test** (2026-11-30) — features 03–09 (UI foundation, accounts, derived values, tags, trading days, trades, check-ins).
+
 ### Phase 2 — Screenshots
 
 - Four image slots per trade (HTF, MTF, LTF, outcome + timeframe picker).
@@ -160,6 +162,8 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 
 **Done when:** a pasted TradingView chart appears in its slot in under 3 seconds and survives a page reload.
 
+**Status: built, awaiting your test** — feature 10. Paste → WebP upload verified in a browser against a mocked backend.
+
 ### Phase 3 — Trade list and calendar
 
 - Trade list: filter by account, live/backtest, result, rating, killzone, date range; sort by date.
@@ -167,6 +171,8 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 - Live and backtest views never mix.
 
 **Done when:** Keep is no longer needed for daily journaling.
+
+**Status: built, awaiting your test** — features 11 (trade list) and 12 (calendar).
 
 ### Phase 4 — FTMO CSV import
 
@@ -177,6 +183,8 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 
 **Done when:** a full MetriX export imports cleanly and every deal is either matched or a draft.
 
+**Status: built, awaiting your test** — feature 13. Format checked against a real public MetriX export; time zone still to confirm with yours.
+
 ### Phase 5 — MT5 auto-sync
 
 - Vercel endpoint `/api/mt5/ingest` with a per-account secret token.
@@ -184,6 +192,8 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 - On terminal start, the EA back-fills recent history so trades closed while MT5 was off still arrive.
 
 **Done when:** a trade placed and closed on the FTMO account appears in EdgeBro within a minute, with no manual step.
+
+**Status: built, awaiting your test** — feature 14. Needs `SUPABASE_SECRET_KEY` in Vercel; the EA hasn't been compiled (no MetaEditor here).
 
 ### Phase 6 — Reports
 
@@ -193,6 +203,8 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 
 **Done when:** headline numbers match the FTMO MetriX page for the same account and period.
 
+**Status: built, awaiting your test** — feature 15.
+
 ### Phase 7 — Keep journal import
 
 - Paste or upload Keep notes; a parser reads the template blocks into days and trades.
@@ -200,10 +212,14 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 
 **Done when:** the Nov 9–13 journal imports with only minor manual fixes.
 
+**Status: built, awaiting your test** — feature 16. Parser built from the template; needs your real notes.
+
 ### Phase 8 — AI review (optional, later)
 
 - Weekly or on-demand review of journaled trades for repeated mistakes and blind spots.
 - Scoped separately when you're ready.
+
+**Status: built (small on-demand version), awaiting your test** — feature 17. Needs `ANTHROPIC_API_KEY` in Vercel.
 
 ## FTMO and MT5 connection
 
