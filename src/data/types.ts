@@ -147,3 +147,15 @@ export interface TradeListItem extends Trade {
     account: Pick<Account, 'name'> | null;
   };
 }
+
+export interface AiReview {
+  id: string;
+  account_id: string | null;
+  is_backtest: boolean;
+  period_from: string | null;
+  period_to: string | null;
+  trade_count: number;
+  model: string;
+  content: import('../server/review').Review;
+  created_at: string;
+}

@@ -1,4 +1,4 @@
-import { outcomeOf, round, type Result } from './trade';
+import { outcomeOf, round, type Result } from './trade.js';
 
 export interface StatTrade {
   result: Result | null;
