@@ -130,6 +130,13 @@ describe('fillFromDeal', () => {
     });
   });
 
+  it('marks a matched trade cancelled when its pending order was cancelled', () => {
+    expect(fillFromDeal(deal({ status: 'cancelled' }), trade())).toEqual({
+      mt5_position_id: 'p1',
+      result: 'cancelled',
+    });
+  });
+
   it('never overwrites a result the user already set', () => {
     expect(fillFromDeal(deal(), trade({ result: 'partial_tp' })).result).toBeUndefined();
   });
