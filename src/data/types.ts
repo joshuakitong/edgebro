@@ -141,3 +141,9 @@ export interface Checkin {
   journal_emotions: { tag_id: string }[];
   trade_adjustments: Adjustment[];
 }
+
+export interface TradeListItem extends Trade {
+  trading_day: Pick<TradingDay, 'id' | 'date' | 'is_backtest' | 'account_id'> & {
+    account: Pick<Account, 'name'> | null;
+  };
+}
