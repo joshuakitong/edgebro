@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import type { Tag, TradeDetail } from '../../data/types';
+import {
+  derive,
+  draftFromTrade,
+  levelDistText,
+  levelPriceText,
+  linkIds,
+  newDraft,
+  switchUnit,
+  toColumns,
+  validate,
+  type TradeDraft,
+} from './tradeDraft';
+
+const day = { id: 'day-1', date: '2026-11-12', is_backtest: false };
+
+function draft(patch: Partial<TradeDraft> = {}): TradeDraft {
+  return { ...newDraft(day, '$', new Date('2026-01-01T00:00:00Z')), ...patch };
+}
+
+describe('newDraft', () => {
+  it('prefills the entry time only for a live entry dated today', () => {
+    const now = new Date('2026-11-12T13:30:00Z');
+    expect(newDraft(day, '$', now).openedTime).toBe('21:30');
+    expect(newDraft({ ...day, is_backtest: true }, '$', now).openedTime).toBe('');
+    expect(newDraft({ ...day, date: '2026-11-11' }, '$', now).openedTime).toBe('');
+  });
+});
+
+describe('derive', () => {
+  it('takes direction from limit orders and needs a choice for market', () => {
+    expect(derive(draft({ orderType: 'sell_limit' })).direction).toBe('sell');
+    expect(derive(draft({ orderType: 'market' })).direction).toBeNull();
+    expect(validate(draft({ orderType: 'market', entry: '4000' }))).toContain('Pick Buy or Sell.');
+  });
+
+  it('turns Keep-style distances into prices (sell 4000, SL 10, TP 20)', () => {
+    const d = draft({
+      orderType: 'sell_limit',
+      entry: '4000',
+      sl: { price: '', dist: '10', unit: '$', source: 'dist' },
+      tp: { price: '', dist: '20', unit: '$', source: 'dist' },
+      lot: '1',
+    });
+    const x = derive(d);
+    expect([x.sl, x.tp, x.rr, x.risk]).toEqual([4010, 3980, 2, 1000]);
+    expect(levelPriceText(d.sl, 'sl', 4000, 'sell', 'XAUUSD')).toBe('4010');
+  });
+
+  it('accepts distances in pips', () => {
+    const d = draft({
+      orderType: 'buy_limit',
+      entry: '4000',
+      sl: { price: '', dist: '35', unit: 'pips', source: 'dist' },
+    });
+    expect(derive(d).sl).toBe(3996.5);
+  });
+
+  it('shows the distance for a typed price, in either unit', () => {
+    const level = { price: '3990', dist: '', unit: '$' as const, source: 'price' as const };
+    expect(levelDistText(level, 4000, 'XAUUSD')).toBe('10');
+    expect(levelDistText({ ...level, unit: 'pips' }, 4000, 'XAUUSD')).toBe('100');
+  });
+
+  it('converts a typed distance when the unit switches', () => {
+    const level = { price: '', dist: '10', unit: '$' as const, source: 'dist' as const };
+    expect(switchUnit(level, 'pips', 'XAUUSD').dist).toBe('100');
+  });
+
+  it('re-derives distance-sourced levels when entry changes', () => {
+    const d = draft({
+      orderType: 'buy_limit',
+      entry: '4100',
+      sl: { price: '', dist: '10', unit: '$', source: 'dist' },
+    });
+    expect(derive(d).sl).toBe(4090);
+  });
+
+  it('warns about wrong-side levels and low RR', () => {
+    const x = derive(
+      draft({
+        orderType: 'buy_limit',
+        entry: '4000',
+        sl: { price: '4010', dist: '', unit: '$', source: 'price' },
+        tp: { price: '4005', dist: '', unit: '$', source: 'price' },
+      }),
+    );
+    expect(x.warnings).toEqual([
+      'SL is on the wrong side of entry for a buy.',
+      'RR is 0.5, under 2.',
+    ]);
+  });
+
+  it('auto-ticks RR and killzone and grades the rest', () => {
+    const base = {
+      orderType: 'sell_limit' as const,
+      entry: '4000',
+      sl: { price: '4010', dist: '', unit: '$' as const, source: 'price' as const },
+      tp: { price: '3980', dist: '', unit: '$' as const, source: 'price' as const },
+    };
+    expect(derive(draft({ ...base, killzone: 'NY open', checkBias: true })).rating).toBe('B');
+    const all = derive(
+      draft({
+        ...base,
+        killzone: 'NY open',
+        checkBias: true,
+        checkPoi: true,
+        checkEntryModel: true,
+      }),
+    );
+    expect(all.rating).toBe('A+');
+    expect(all.missed).toEqual([]);
+  });
+
+  it('computes R from the exit price against the initial SL', () => {
+    const d = draft({
+      orderType: 'buy_limit',
+      entry: '4000',
+      sl: { price: '4000', dist: '', unit: '$', source: 'price' },
+      tp: { price: '4020', dist: '', unit: '$', source: 'price' },
+      result: 'partial_tp',
+      exitPrice: '4015',
+      lot: '1',
+    });
+    expect(derive(d, 3990).r).toBe(1.5);
+    expect(derive(d, 3990).pnlEstimate).toBe(1500);
+  });
+
+  it('falls back to the result when there is no exit price, and lets R be overridden', () => {
+    const base = {
+      orderType: 'sell_limit' as const,
+      entry: '4000',
+      sl: { price: '4010', dist: '', unit: '$' as const, source: 'price' as const },
+      tp: { price: '3980', dist: '', unit: '$' as const, source: 'price' as const },
+    };
+    expect(derive(draft({ ...base, result: 'full_tp' })).r).toBe(2);
+    expect(derive(draft({ ...base, result: 'full_sl' })).r).toBe(-1);
+    expect(derive(draft({ ...base, result: 'be' })).r).toBe(0);
+    expect(derive(draft({ ...base, result: 'partial_tp', rOverride: '0.8' })).r).toBe(0.8);
+    expect(derive(draft({ ...base })).r).toBeNull();
+  });
+
+  it('gives a cancelled setup no fill, R or P&L', () => {
+    const x = derive(
+      draft({ orderType: 'sell_limit', entry: '4000', result: 'cancelled', exitPrice: '3990' }),
+    );
+    expect([x.filled, x.exit, x.r]).toEqual([false, null, null]);
+  });
+});
+
+describe('toColumns', () => {
+  it('stores prices, UTC times and the computed rating', () => {
+    const cols = toColumns(
+      draft({
+        orderType: 'sell_limit',
+        entry: '4000',
+        sl: { price: '', dist: '10', unit: '$', source: 'dist' },
+        tp: { price: '', dist: '20', unit: '$', source: 'dist' },
+        killzone: 'NY open',
+        openedTime: '21:30',
+        closedDate: '2026-11-12',
+        closedTime: '23:05',
+        result: 'full_tp',
+        poiNote: '  ',
+      }),
+      day,
+    );
+    expect(cols).toMatchObject({
+      trading_day_id: 'day-1',
+      direction: 'sell',
+      sl: 4010,
+      tp: 3980,
+      opened_at: '2026-11-12T13:30:00.000Z',
+      closed_at: '2026-11-12T15:05:00.000Z',
+      r_multiple: 2,
+      rating: 'C+',
+      check_rr: true,
+      check_killzone: true,
+      poi_note: null,
+    });
+  });
+
+  it('drops fill fields for a cancelled setup', () => {
+    const cols = toColumns(
+      draft({
+        orderType: 'buy_limit',
+        entry: '4000',
+        result: 'cancelled',
+        pnl: '50',
+        closedDate: '2026-11-12',
+        closedTime: '23:00',
+      }),
+      day,
+    );
+    expect([cols.pnl, cols.closed_at, cols.exit_price]).toEqual([null, null, null]);
+  });
+});
+
+describe('links', () => {
+  it('drops emotions on backtests', () => {
+    const d = draft({ preEmotionIds: ['calm'], postEmotionIds: ['fomo'], mistakeIds: ['m'] });
+    expect(linkIds(d, true)).toEqual({ tagIds: ['m'], pre: [], post: [] });
+    expect(linkIds(d, false).pre).toEqual(['calm']);
+  });
+
+  it('splits linked tags back into their pickers by kind', () => {
+    const tags: Tag[] = [
+      { id: 'c', kind: 'confluence', label: 'Liquidity sweep', sort: 1, archived: false },
+      { id: 'm', kind: 'mistake', label: 'Chased price', sort: 1, archived: false },
+      { id: 's', kind: 'secondary_poi', label: 'FGZ 0.618', sort: 1, archived: false },
+    ];
+    const trade = {
+      symbol: 'XAUUSD',
+      order_type: 'buy_limit',
+      direction: 'buy',
+      entry: 4000,
+      sl: 3990,
+      tp: 4020,
+      opened_at: '2026-11-12T13:30:00Z',
+      closed_at: null,
+      trade_tags: [{ tag_id: 'c' }, { tag_id: 'm' }, { tag_id: 's' }],
+      journal_emotions: [{ tag_id: 'calm', phase: 'pre', checkin_id: null }],
+    } as unknown as TradeDetail;
+    const d = draftFromTrade(trade, tags);
+    expect([d.confluenceIds, d.mistakeIds, d.secondaryPoiIds, d.preEmotionIds]).toEqual([
+      ['c'],
+      ['m'],
+      ['s'],
+      ['calm'],
+    ]);
+    expect(d.openedTime).toBe('21:30');
+  });
+});

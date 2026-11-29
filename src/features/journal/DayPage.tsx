@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useDayTrades } from '../../data/trades';
 import { useDeleteDay, useTradingDay, useUpdateDay } from '../../data/tradingDays';
 import type { TradingDay, TradingDayPatch } from '../../data/types';
 import { formatDay } from '../../domain/time';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Field, Input, Textarea } from '../../ui/fields';
-import { ErrorState, LoadingState } from '../../ui/states';
+import { EmptyState, ErrorState, LoadingState } from '../../ui/states';
+import { TradeRow } from '../trades/TradeRow';
 import { BiasPicker } from './BiasPicker';
 
 export function DayPage() {
@@ -115,6 +117,41 @@ function DayView({ day }: { day: TradingDay }) {
           </Button>
         </div>
       </Card>
+
+      <DayTrades day={day} />
     </div>
+  );
+}
+
+function DayTrades({ day }: { day: TradingDay }) {
+  const trades = useDayTrades(day.id);
+  const navigate = useNavigate();
+  const add = () => navigate(`/days/${day.id}/trades/new`);
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">Trades</h2>
+        <Button size="sm" onClick={add}>
+          Add trade
+        </Button>
+      </div>
+      {trades.isPending ? (
+        <LoadingState />
+      ) : trades.isError ? (
+        <ErrorState error={trades.error} onRetry={() => void trades.refetch()} />
+      ) : trades.data.length === 0 ? (
+        <EmptyState
+          title="No trades yet"
+          body="Add the setup you took, or the one you planned and cancelled."
+        />
+      ) : (
+        <Card flush className="divide-y divide-border">
+          {trades.data.map((t) => (
+            <TradeRow key={t.id} trade={t} />
+          ))}
+        </Card>
+      )}
+    </section>
   );
 }

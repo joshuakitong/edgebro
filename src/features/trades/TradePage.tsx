@@ -1,0 +1,230 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useTags } from '../../data/tags';
+import { useDeleteTrade, useSaveTrade, useTrade, useTradeNeighbors } from '../../data/trades';
+import { useTradingDay } from '../../data/tradingDays';
+import type { TradeDetail, TradingDay } from '../../data/types';
+import { formatDay } from '../../domain/time';
+import { ORDER_TYPES } from '../../domain/trade';
+import { Button } from '../../ui/Button';
+import { ErrorState, LoadingState } from '../../ui/states';
+import { GradeBadge, ResultLabel } from './TradeBadges';
+import {
+  derive,
+  draftFromTrade,
+  linkIds,
+  newDraft,
+  toColumns,
+  validate,
+  type DistUnit,
+  type TradeDraft,
+} from './tradeDraft';
+import { TradeForm } from './TradeForm';
+import { loadUnit, saveUnit } from './tradeStyle';
+
+export function NewTradePage() {
+  const { dayId } = useParams();
+  const day = useTradingDay(dayId);
+  const tags = useTags();
+
+  if (day.isPending || tags.isPending) return <LoadingState />;
+  if (day.isError) return <ErrorState error={day.error} onRetry={() => void day.refetch()} />;
+  return (
+    <TradeEditor
+      key={`new-${day.data.id}`}
+      day={day.data}
+      initial={newDraft(day.data, loadUnit())}
+    />
+  );
+}
+
+export function EditTradePage() {
+  const { tradeId } = useParams();
+  const trade = useTrade(tradeId);
+  const tags = useTags();
+
+  if (trade.isPending || tags.isPending) return <LoadingState />;
+  if (trade.isError) return <ErrorState error={trade.error} onRetry={() => void trade.refetch()} />;
+  return (
+    <TradeEditor
+      key={trade.data.id}
+      day={trade.data.trading_day}
+      trade={trade.data}
+      initial={draftFromTrade(trade.data, tags.data ?? [], loadUnit())}
+    />
+  );
+}
+
+export function TradeEditor({
+  day,
+  trade,
+  initial,
+  initialSl = null,
+  checkins,
+}: {
+  day: TradingDay;
+  trade?: TradeDetail;
+  initial: TradeDraft;
+  initialSl?: number | null;
+  checkins?: ReactNode;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
+  const [errors, setErrors] = useState<string[]>([]);
+  const save = useSaveTrade();
+  const remove = useDeleteTrade();
+  const navigate = useNavigate();
+  const derived = useMemo(() => derive(draft, initialSl), [draft, initialSl]);
+  const dirty = JSON.stringify(draft) !== baseline;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  function set(patch: Partial<TradeDraft>) {
+    setDraft((d) => ({ ...d, ...patch }));
+    setErrors([]);
+  }
+
+  function onUnitChange(unit: DistUnit) {
+    saveUnit(unit);
+  }
+
+  async function submit() {
+    const problems = validate(draft);
+    if (problems.length) {
+      setErrors(problems);
+      return;
+    }
+    const links = linkIds(draft, day.is_backtest);
+    const id = await save.mutateAsync({
+      id: trade?.id,
+      columns: toColumns(draft, day, initialSl),
+      tagIds: links.tagIds,
+      pre: links.pre,
+      post: links.post,
+    });
+    setBaseline(JSON.stringify(draft));
+    if (!trade) navigate(`/trades/${id}`, { replace: true });
+  }
+
+  async function del() {
+    if (!trade || !window.confirm('Delete this trade? This cannot be undone.')) return;
+    await remove.mutateAsync(trade.id);
+    navigate(`/days/${day.id}`);
+  }
+
+  return (
+    <div className="flex flex-col gap-6 pb-24">
+      <TradeHeader day={day} trade={trade} draft={draft} grade={derived.rating} />
+      <TradeForm
+        draft={draft}
+        set={set}
+        derived={derived}
+        dayDate={day.date}
+        isBacktest={day.is_backtest}
+        onUnitChange={onUnitChange}
+        checkins={checkins}
+      />
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-300 flex-wrap items-center gap-3 px-4 py-3 sm:px-8">
+          {trade && (
+            <Button variant="danger" size="sm" onClick={() => void del()}>
+              Delete
+            </Button>
+          )}
+          <div className="min-w-0 flex-1 truncate text-sm">
+            {errors.length > 0 ? (
+              <span className="text-loss">{errors.join(' ')}</span>
+            ) : save.error ? (
+              <span className="text-loss">{save.error.message}</span>
+            ) : (
+              <span className="text-muted">{dirty ? 'Unsaved' : trade ? 'Saved' : ''}</span>
+            )}
+          </div>
+          <Button variant="ghost" onClick={() => navigate(`/days/${day.id}`)}>
+            {dirty ? 'Cancel' : 'Back'}
+          </Button>
+          <Button onClick={() => void submit()} disabled={save.isPending || (!!trade && !dirty)}>
+            {save.isPending ? 'Saving…' : trade ? 'Save trade' : 'Add trade'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TradeHeader({
+  day,
+  trade,
+  draft,
+  grade,
+}: {
+  day: TradingDay;
+  trade?: TradeDetail;
+  draft: TradeDraft;
+  grade: ReturnType<typeof derive>['rating'];
+}) {
+  const neighbors = useTradeNeighbors(trade);
+  const direction = derive(draft).direction;
+
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <Link to={`/days/${day.id}`} className="text-xs text-muted hover:text-text">
+          ← {formatDay(day.date)} · {day.account?.name}
+        </Link>
+        <h1 className="mt-1 flex flex-wrap items-center gap-2 text-xl font-semibold">
+          {trade ? (
+            <>
+              <span className={direction === 'buy' ? 'text-profit' : 'text-loss'}>
+                {direction === 'buy' ? 'Buy' : 'Sell'}
+              </span>
+              <span>{draft.symbol}</span>
+              <span className="text-sm font-normal text-muted">{ORDER_TYPES[draft.orderType]}</span>
+            </>
+          ) : (
+            'New trade'
+          )}
+          {trade && <GradeBadge grade={grade} />}
+          {day.is_backtest && (
+            <span className="rounded-full bg-warn/15 px-2 py-0.5 text-xs font-normal text-warn">
+              Backtest
+            </span>
+          )}
+        </h1>
+        {trade && (
+          <div className="mt-1">
+            <ResultLabel result={trade.result} />
+          </div>
+        )}
+      </div>
+      {trade && (
+        <div className="flex gap-1">
+          <NavButton to={neighbors.data?.prev?.id} label="← Previous" />
+          <NavButton to={neighbors.data?.next?.id} label="Next →" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NavButton({ to, label }: { to: string | undefined; label: string }) {
+  if (!to)
+    return (
+      <Button variant="ghost" size="sm" disabled>
+        {label}
+      </Button>
+    );
+  return (
+    <Link
+      to={`/trades/${to}`}
+      className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium text-muted hover:bg-surface-raised hover:text-text"
+    >
+      {label}
+    </Link>
+  );
+}
