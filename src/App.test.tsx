@@ -1,10 +1,30 @@
+import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { AuthContext } from './auth/AuthContext';
+
+vi.mock('./auth/AuthProvider', () => ({
+  AuthProvider: ({ children }: { children: ReactNode }) => (
+    <AuthContext.Provider
+      value={{
+        status: 'signed-in',
+        email: 'joshuakitong@gmail.com',
+        signInWithGoogle: vi.fn(),
+        signOut: vi.fn(),
+        dismissUnauthorized: vi.fn(),
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  ),
+}));
 
 describe('App', () => {
-  it('renders the EdgeBro shell', () => {
+  it('renders the signed-in shell with email and sign-out', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'EdgeBro' })).toBeInTheDocument();
+    expect(screen.getByText('Signed in as joshuakitong@gmail.com')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 });
