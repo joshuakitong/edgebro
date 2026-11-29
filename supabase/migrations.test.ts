@@ -29,6 +29,39 @@ describe('migrations', () => {
   });
 });
 
+describe('tags', () => {
+  it('seeds the presets once and never again', async () => {
+    const count = () =>
+      asUser(db, OWNER, async (tx) => {
+        await tx.query('select public.ensure_default_tags()');
+        return (await tx.query<{ n: number }>('select count(*)::int as n from public.tags')).rows[0]
+          .n;
+      });
+    const first = await count();
+    expect(first).toBe(36);
+    await asUser(db, OWNER, (tx) =>
+      tx.query("update public.tags set archived = true where label = 'Bored'"),
+    );
+    expect(await count()).toBe(36);
+  });
+
+  it('does not seed for a stranger', async () => {
+    const { rows } = await asUser(db, STRANGER, async (tx) => {
+      await tx.query('select public.ensure_default_tags()');
+      return tx.query('select * from public.tags');
+    });
+    expect(rows).toHaveLength(0);
+  });
+
+  it('rejects a duplicate label within a kind regardless of case', async () => {
+    await expect(
+      asUser(db, OWNER, (tx) =>
+        tx.query("insert into public.tags (kind, label) values ('emotion', 'calm')"),
+      ),
+    ).rejects.toThrow(/duplicate key/);
+  });
+});
+
 describe('accounts RLS', () => {
   it('lets the owner insert and read their own accounts', async () => {
     await asUser(db, OWNER, (tx) =>
