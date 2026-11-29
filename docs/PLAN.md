@@ -28,6 +28,7 @@ In scope for v1: trading days, trades (live, backtest), check-ins, screenshots, 
 | Screenshots | Image uploads: HTF, MTF, LTF under the plan; one outcome image with a chosen timeframe                               |
 | Time        | Stored in UTC; shown in Philippine time with NY time alongside                                                       |
 | Instrument  | Multi-symbol ready, XAUUSD as the default                                                                            |
+| UI          | Tailwind CSS, dark theme only, clean and simple; every feature ships its own UI/UX, not a later polish pass          |
 
 ## Journal entry
 
@@ -137,8 +138,11 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 
 **Done when:** signing in with joshuakitong@gmail.com works on the Vercel URL, any other Google account is rejected, and CI runs lint + tests on every push.
 
+**Status: done** (2026-11-30) — features 01-scaffold and 02-auth; sign-in, sign-out and rejection verified on production.
+
 ### Phase 1 — Core journal
 
+- UI foundation: Tailwind CSS, dark theme tokens, app layout (header, navigation, content area), shared UI components; restyle the existing auth screens.
 - Accounts CRUD, default account = most recent entry's account.
 - Trading day form (three biases, day note) and trade form mirroring the Keep template.
 - Live/backtest checkbox; backtest asks for date and time and hides emotion fields.
@@ -221,9 +225,9 @@ MT5 also records cancelled pending orders, so the EA can bring in your cancelled
 
 Every bullet in a phase is one feature, and every feature goes through the same four steps in its own Claude Code session and branch. A phase is finished when all its features are deployed and its "Done when" line passes.
 
-1. **Plan feature.** In Claude Code's plan mode, write `docs/features/NN-<slug>.md`: goal, acceptance criteria, data changes, screens, tests. You approve or edit it before any code.
-2. **Execute feature.** On branch `feat/<slug>`, Claude Code writes the migration, code and tests to that spec, then opens a pull request.
-3. **Test feature.** CI runs lint, typecheck, Vitest and a Playwright smoke test. You check the Vercel preview, which points at the dev Supabase project, against the spec's acceptance criteria.
+1. **Plan feature.** In Claude Code's plan mode, write `docs/features/NN-<slug>.md`: goal, acceptance criteria, data changes, UI/UX, tests. The UI/UX section has a wireframe of each screen, its states (empty, loading, error, filled) and how it behaves at phone width. You approve or edit it before any code.
+2. **Execute feature.** On branch `feat/<slug>`, Claude Code writes the migration, code, UI and tests to that spec, then opens a pull request.
+3. **Test feature.** CI runs lint, typecheck, Vitest and a Playwright smoke test. You check the Vercel preview, which points at the dev Supabase project, against the spec's acceptance criteria, at desktop and phone width.
 4. **Deploy feature.** Merge to `main`; Vercel deploys production. Apply the migration to the prod Supabase project only after your go-ahead, then tick the feature in `docs/PLAN.md`.
 
 Session opener for Claude Code: "Read CLAUDE.md and docs/PLAN.md. Plan the next unticked feature in Phase N as docs/features/NN-slug.md and wait for my approval."
@@ -234,13 +238,13 @@ Guardrails for background runs: two Supabase projects (`edgebro-dev` for preview
 
 Do these in order before the first Claude Code session; steps 2–6 take about an hour.
 
-- [ ] **1. Review this plan.** Comment on anything to change; it becomes `docs/PLAN.md`.
-- [ ] **2. GitHub:** create private repo `edgebro` on the joshuakitong@gmail.com account (not the org), empty.
-- [ ] **3. Supabase:** create two projects, `edgebro-dev` and `edgebro-prod`, in the Singapore region; note each URL and anon key.
-- [ ] **4. Google sign-in:** in Google Cloud Console, create a Web OAuth client with both Supabase callback URLs as redirect URIs; paste the client ID and secret into each project's Authentication → Providers → Google.
-- [ ] **5. Vercel:** sign in with the same GitHub account; you'll import `edgebro` after its first commit.
-- [ ] **6. Claude Code:** install it if needed, clone `edgebro`, and add this plan as `docs/PLAN.md`.
-- [ ] **7. First session:** open Claude Code in the repo and use the session opener above to plan Phase 0's first feature.
+- [x] **1. Review this plan.** Comment on anything to change; it becomes `docs/PLAN.md`.
+- [x] **2. GitHub:** create private repo `edgebro` on the joshuakitong@gmail.com account (not the org), empty.
+- [x] **3. Supabase:** create two projects, `edgebro-dev` and `edgebro-prod`, in the Singapore region; note each URL and anon key.
+- [x] **4. Google sign-in:** in Google Cloud Console, create a Web OAuth client with both Supabase callback URLs as redirect URIs; paste the client ID and secret into each project's Authentication → Providers → Google.
+- [x] **5. Vercel:** sign in with the same GitHub account; you'll import `edgebro` after its first commit.
+- [x] **6. Claude Code:** install it if needed, clone `edgebro`, and add this plan as `docs/PLAN.md`.
+- [x] **7. First session:** open Claude Code in the repo and use the session opener above to plan Phase 0's first feature.
 - [ ] **Later, before Phase 5:** ask FTMO support whether a read-only journaling EA is fine on the challenge account.
 
 No secrets go in chat or in the repo; they go into Supabase, Google Cloud and Vercel settings only.

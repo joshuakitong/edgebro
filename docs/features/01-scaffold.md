@@ -1,6 +1,6 @@
 # 01 — Project scaffold
 
-Phase 0 — Foundation · Branch `feat/scaffold` · Status: **awaiting approval**
+Phase 0 — Foundation · Branch `feat/scaffold` · Status: **done**
 
 ## Goal
 
