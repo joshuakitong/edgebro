@@ -1,19 +1,14 @@
 import { AuthGate } from './auth/AuthGate';
 import { AuthProvider } from './auth/AuthProvider';
-import { useAuth } from './auth/useAuth';
+import { AppLayout } from './layout/AppLayout';
+import { Card } from './ui/Card';
 
-function Shell() {
-  const { email, signOut } = useAuth();
-
+function Home() {
   return (
-    <main>
-      <h1>EdgeBro</h1>
-      <p>Phase 0 — foundation</p>
-      <p>Signed in as {email}</p>
-      <button type="button" onClick={() => void signOut()}>
-        Sign out
-      </button>
-    </main>
+    <Card>
+      <h2 className="text-base font-semibold">Nothing journaled yet</h2>
+      <p className="mt-1 text-muted">Accounts and trades arrive in the next features.</p>
+    </Card>
   );
 }
 
@@ -21,7 +16,9 @@ function App() {
   return (
     <AuthProvider>
       <AuthGate>
-        <Shell />
+        <AppLayout>
+          <Home />
+        </AppLayout>
       </AuthGate>
     </AuthProvider>
   );
