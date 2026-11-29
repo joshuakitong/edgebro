@@ -21,10 +21,11 @@ vi.mock('./auth/AuthProvider', () => ({
 }));
 
 describe('App', () => {
-  it('renders the signed-in shell with email and sign-out', () => {
+  it('renders the signed-in home with email and sign-out', () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'EdgeBro' })).toBeInTheDocument();
-    expect(screen.getByText('Signed in as joshuakitong@gmail.com')).toBeInTheDocument();
+    expect(screen.getByText('EdgeBro')).toBeInTheDocument();
+    expect(screen.getByText('joshuakitong@gmail.com')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(screen.getByText('Nothing journaled yet')).toBeInTheDocument();
   });
 });

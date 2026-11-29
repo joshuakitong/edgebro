@@ -1,14 +1,17 @@
+import { Button } from '../ui/Button';
+import { AuthFrame } from './AuthFrame';
 import { useAuth } from './useAuth';
 
 export function SignInScreen() {
   const { signInWithGoogle } = useAuth();
 
   return (
-    <main>
-      <h1>EdgeBro</h1>
-      <button type="button" onClick={() => void signInWithGoogle()}>
-        Sign in with Google
-      </button>
-    </main>
+    <AuthFrame>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold">EdgeBro</h1>
+        <p className="text-muted">Your XAUUSD journal.</p>
+      </div>
+      <Button onClick={() => void signInWithGoogle()}>Sign in with Google</Button>
+    </AuthFrame>
   );
 }
