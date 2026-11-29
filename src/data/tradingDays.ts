@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { unwrap } from './queryClient';
-import type { TradingDay, TradingDayPatch } from './types';
+import type { Trade, TradingDay, TradingDayPatch } from './types';
 
 const DAY_SELECT = '*, account:accounts(name, currency, type)';
 
@@ -83,5 +83,38 @@ export function useDeleteDay() {
       unwrap(await supabase.from('trading_days').delete().eq('id', id));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['trading_days'] }),
+  });
+}
+
+export interface CalendarDay {
+  id: string;
+  date: string;
+  account_id: string;
+  trades: {
+    result: Trade['result'];
+    r_multiple: number | null;
+    pnl: number | null;
+    fees: number | null;
+    swap: number | null;
+  }[];
+}
+
+export function useCalendarDays(
+  range: { from: string; to: string },
+  isBacktest: boolean,
+  account: string | null,
+) {
+  return useQuery({
+    queryKey: ['trading_days', 'calendar', range, isBacktest, account],
+    queryFn: async () => {
+      let q = supabase
+        .from('trading_days')
+        .select('id, date, account_id, trades(result, r_multiple, pnl, fees, swap)')
+        .eq('is_backtest', isBacktest)
+        .gte('date', range.from)
+        .lte('date', range.to);
+      if (account) q = q.eq('account_id', account);
+      return unwrap(await q) as CalendarDay[];
+    },
   });
 }
