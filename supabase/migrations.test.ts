@@ -266,13 +266,75 @@ describe('check-ins', () => {
   });
 });
 
+describe('screenshots', () => {
+  it('creates a private bucket', async () => {
+    const { rows } = await db.query<{ public: boolean }>(
+      "select public from storage.buckets where id = 'screenshots'",
+    );
+    expect(rows).toEqual([{ public: false }]);
+  });
+
+  it('lets the owner write only inside their own folder', async () => {
+    await asUser(db, OWNER, (tx) =>
+      tx.query(
+        "insert into storage.objects (bucket_id, name, owner) values ('screenshots', $1, $2)",
+        [`${OWNER.id}/trade/htf.webp`, OWNER.id],
+      ),
+    );
+    await expect(
+      asUser(db, OWNER, (tx) =>
+        tx.query("insert into storage.objects (bucket_id, name) values ('screenshots', $1)", [
+          `${STRANGER.id}/trade/htf.webp`,
+        ]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    const seen = await asUser(db, STRANGER, (tx) => tx.query('select * from storage.objects'));
+    expect(seen.rows).toHaveLength(0);
+  });
+
+  it('keeps one image per slot and rejects paths outside the owner folder', async () => {
+    const trade = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('Shots', 'personal') returning id",
+      );
+      const day = await tx.query<{ id: string }>(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-14') returning id",
+        [acc.rows[0].id],
+      );
+      return (
+        await tx.query<{ id: string }>(
+          "insert into public.trades (trading_day_id, order_type, direction) values ($1, 'market', 'buy') returning id",
+          [day.rows[0].id],
+        )
+      ).rows[0].id;
+    });
+    const put = (tx: Transaction, path: string) =>
+      tx.query(
+        "insert into public.screenshots (trade_id, slot, storage_path) values ($1, 'htf', $2) on conflict (trade_id, slot) do update set storage_path = excluded.storage_path",
+        [trade, path],
+      );
+
+    const rows = await asUser(db, OWNER, async (tx) => {
+      await put(tx, `${OWNER.id}/${trade}/htf-1.webp`);
+      await put(tx, `${OWNER.id}/${trade}/htf-2.webp`);
+      return tx.query('select storage_path from public.screenshots where trade_id = $1', [trade]);
+    });
+    expect(rows.rows).toEqual([{ storage_path: `${OWNER.id}/${trade}/htf-2.webp` }]);
+    await expect(
+      asUser(db, OWNER, (tx) => put(tx, `${STRANGER.id}/${trade}/htf.webp`)),
+    ).rejects.toThrow(/row-level security/);
+  });
+});
+
 describe('accounts RLS', () => {
   it('lets the owner insert and read their own accounts', async () => {
     await asUser(db, OWNER, (tx) =>
       tx.query("insert into public.accounts (name, type) values ('FTMO 100k', 'ftmo_phase1')"),
     );
     const { rows } = await asUser(db, OWNER, (tx) =>
-      tx.query<{ name: string; user_id: string }>('select name, user_id from public.accounts'),
+      tx.query<{ name: string; user_id: string }>(
+        "select name, user_id from public.accounts where name = 'FTMO 100k'",
+      ),
     );
     expect(rows).toEqual([{ name: 'FTMO 100k', user_id: OWNER.id }]);
   });

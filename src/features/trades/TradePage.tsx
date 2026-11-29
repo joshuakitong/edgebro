@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { initialLevel, useCheckins } from '../../data/checkins';
+import { removeScreenshotFiles } from '../../data/screenshots';
 import { useTags } from '../../data/tags';
 import { useDeleteTrade, useSaveTrade, useTrade, useTradeNeighbors } from '../../data/trades';
 import { useTradingDay } from '../../data/tradingDays';
@@ -10,6 +11,7 @@ import { ORDER_TYPES } from '../../domain/trade';
 import { Button } from '../../ui/Button';
 import { ErrorState, LoadingState } from '../../ui/states';
 import { CheckinsSection, type Levels } from '../checkins/CheckinsSection';
+import { ChartSlots } from '../screenshots/ChartSlots';
 import { GradeBadge, ResultLabel } from './TradeBadges';
 import {
   derive,
@@ -133,7 +135,9 @@ export function TradeEditor({
   }
 
   async function del() {
-    if (!trade || !window.confirm('Delete this trade? This cannot be undone.')) return;
+    if (!trade || !window.confirm('Delete this trade and its charts? This cannot be undone.'))
+      return;
+    await removeScreenshotFiles({ tradeId: trade.id });
     await remove.mutateAsync(trade.id);
     navigate(`/days/${day.id}`);
   }
@@ -148,6 +152,7 @@ export function TradeEditor({
         dayDate={day.date}
         isBacktest={day.is_backtest}
         onUnitChange={onUnitChange}
+        charts={<ChartSlots tradeId={trade?.id ?? null} day={day} />}
         checkins={
           trade && (
             <CheckinsSection

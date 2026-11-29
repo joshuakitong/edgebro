@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { removeScreenshotFiles } from '../../data/screenshots';
 import { useDayTrades } from '../../data/trades';
 import { useDeleteDay, useTradingDay, useUpdateDay } from '../../data/tradingDays';
 import type { TradingDay, TradingDayPatch } from '../../data/types';
@@ -39,6 +40,7 @@ function DayView({ day }: { day: TradingDay }) {
 
   async function del() {
     if (!window.confirm('Delete this day and every trade under it? This cannot be undone.')) return;
+    await removeScreenshotFiles({ dayId: day.id });
     await remove.mutateAsync(day.id);
     navigate(day.is_backtest ? '/?view=backtest' : '/');
   }
