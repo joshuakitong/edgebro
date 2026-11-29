@@ -5,6 +5,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { queryClient } from './data/queryClient';
 import { AccountsPage } from './features/accounts/AccountsPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
+import { ImportPage } from './features/import/ImportPage';
 import { SettingsPage } from './features/tags/SettingsPage';
 import { DayPage } from './features/journal/DayPage';
 import { JournalPage } from './features/journal/JournalPage';
@@ -22,6 +23,7 @@ export function AppRoutes() {
         <Route path="days/:dayId/trades/new" element={<NewTradePage />} />
         <Route path="trades" element={<TradeListPage />} />
         <Route path="calendar" element={<CalendarPage />} />
+        <Route path="import" element={<ImportPage />} />
         <Route path="trades/:tradeId" element={<EditTradePage />} />
         <Route path="accounts" element={<AccountsPage />} />
         <Route path="settings" element={<SettingsPage />} />

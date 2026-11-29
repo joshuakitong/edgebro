@@ -326,6 +326,26 @@ describe('screenshots', () => {
   });
 });
 
+describe('broker_deals', () => {
+  it('keeps one row per account and position, so re-imports upsert', async () => {
+    const count = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('Deals', 'ftmo_phase1') returning id",
+      );
+      const insert = () =>
+        tx.query(
+          "insert into public.broker_deals (account_id, position_id, symbol, side, profit, source) values ($1, '51234567', 'XAUUSD', 'sell', $2, 'csv') on conflict (account_id, position_id) do update set profit = excluded.profit",
+          [acc.rows[0].id, 2000],
+        );
+      await insert();
+      await insert();
+      return (await tx.query<{ n: number }>('select count(*)::int as n from public.broker_deals'))
+        .rows[0].n;
+    });
+    expect(count).toBe(1);
+  });
+});
+
 describe('accounts RLS', () => {
   it('lets the owner insert and read their own accounts', async () => {
     await asUser(db, OWNER, (tx) =>

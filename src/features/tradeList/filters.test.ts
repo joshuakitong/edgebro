@@ -19,6 +19,7 @@ describe('trade filters', () => {
       killzone: 'NY open',
       from: '2026-11-01',
       to: '2026-11-30',
+      drafts: true,
       sort: 'asc' as const,
     };
     expect(parseFilters(new URLSearchParams(filtersToParams(f)))).toEqual(f);
