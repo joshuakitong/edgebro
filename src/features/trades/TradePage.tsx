@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { initialLevel, useCheckins } from '../../data/checkins';
 import { useTags } from '../../data/tags';
 import { useDeleteTrade, useSaveTrade, useTrade, useTradeNeighbors } from '../../data/trades';
 import { useTradingDay } from '../../data/tradingDays';
@@ -8,6 +9,7 @@ import { formatDay } from '../../domain/time';
 import { ORDER_TYPES } from '../../domain/trade';
 import { Button } from '../../ui/Button';
 import { ErrorState, LoadingState } from '../../ui/states';
+import { CheckinsSection, type Levels } from '../checkins/CheckinsSection';
 import { GradeBadge, ResultLabel } from './TradeBadges';
 import {
   derive,
@@ -42,6 +44,7 @@ export function EditTradePage() {
   const { tradeId } = useParams();
   const trade = useTrade(tradeId);
   const tags = useTags();
+  const checkins = useCheckins(tradeId);
 
   if (trade.isPending || tags.isPending) return <LoadingState />;
   if (trade.isError) return <ErrorState error={trade.error} onRetry={() => void trade.refetch()} />;
@@ -51,6 +54,11 @@ export function EditTradePage() {
       day={trade.data.trading_day}
       trade={trade.data}
       initial={draftFromTrade(trade.data, tags.data ?? [], loadUnit())}
+      initialSl={initialLevel(
+        (checkins.data ?? []).flatMap((c) => c.trade_adjustments),
+        'sl',
+        trade.data.sl,
+      )}
     />
   );
 }
@@ -60,13 +68,11 @@ export function TradeEditor({
   trade,
   initial,
   initialSl = null,
-  checkins,
 }: {
   day: TradingDay;
   trade?: TradeDetail;
   initial: TradeDraft;
   initialSl?: number | null;
-  checkins?: ReactNode;
 }) {
   const [draft, setDraft] = useState(initial);
   const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
@@ -87,6 +93,21 @@ export function TradeEditor({
   function set(patch: Partial<TradeDraft>) {
     setDraft((d) => ({ ...d, ...patch }));
     setErrors([]);
+  }
+
+  function applyLevels(levels: Partial<Levels>) {
+    const patch: Partial<TradeDraft> = {};
+    const level = (p: number) => ({
+      price: String(p),
+      dist: '',
+      unit: draft.sl.unit,
+      source: 'price' as const,
+    });
+    if (levels.entry != null) patch.entry = String(levels.entry);
+    if (levels.sl != null) patch.sl = level(levels.sl);
+    if (levels.tp != null) patch.tp = { ...level(levels.tp), unit: draft.tp.unit };
+    setDraft((d) => ({ ...d, ...patch }));
+    setBaseline((b) => JSON.stringify({ ...(JSON.parse(b) as TradeDraft), ...patch }));
   }
 
   function onUnitChange(unit: DistUnit) {
@@ -127,7 +148,16 @@ export function TradeEditor({
         dayDate={day.date}
         isBacktest={day.is_backtest}
         onUnitChange={onUnitChange}
-        checkins={checkins}
+        checkins={
+          trade && (
+            <CheckinsSection
+              trade={trade}
+              isBacktest={day.is_backtest}
+              current={{ entry: derived.entry, sl: derived.sl, tp: derived.tp }}
+              onLevelsMoved={applyLevels}
+            />
+          )
+        }
       />
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-surface/95 backdrop-blur">
         <div className="mx-auto flex max-w-300 flex-wrap items-center gap-3 px-4 py-3 sm:px-8">
