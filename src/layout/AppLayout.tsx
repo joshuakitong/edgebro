@@ -5,6 +5,7 @@ import { Button } from '../ui/Button';
 const NAV = [
   { to: '/', label: 'Journal', end: true },
   { to: '/accounts', label: 'Accounts', end: false },
+  { to: '/settings', label: 'Settings', end: false },
 ];
 
 export function AppLayout() {

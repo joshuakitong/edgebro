@@ -20,6 +20,25 @@ export interface Account {
   created_at: string;
 }
 
+export const TAG_KINDS = {
+  emotion: 'Emotions',
+  confluence: 'Confluences',
+  poi_type: 'POI types',
+  secondary_poi: 'Secondary POI',
+  killzone: 'Killzones',
+  mistake: 'Mistakes',
+} as const;
+
+export type TagKind = keyof typeof TAG_KINDS;
+
+export interface Tag {
+  id: string;
+  kind: TagKind;
+  label: string;
+  sort: number;
+  archived: boolean;
+}
+
 export type AccountInput = Pick<
   Account,
   'name' | 'type' | 'platform' | 'mt5_login' | 'starting_balance' | 'currency'

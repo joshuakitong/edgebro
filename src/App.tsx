@@ -4,6 +4,7 @@ import { AuthGate } from './auth/AuthGate';
 import { AuthProvider } from './auth/AuthProvider';
 import { queryClient } from './data/queryClient';
 import { AccountsPage } from './features/accounts/AccountsPage';
+import { SettingsPage } from './features/tags/SettingsPage';
 import { JournalPage } from './features/journal/JournalPage';
 import { AppLayout } from './layout/AppLayout';
 import { EmptyState } from './ui/states';
@@ -14,6 +15,7 @@ export function AppRoutes() {
       <Route element={<AppLayout />}>
         <Route index element={<JournalPage />} />
         <Route path="accounts" element={<AccountsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<EmptyState title="Page not found" />} />
       </Route>
     </Routes>
