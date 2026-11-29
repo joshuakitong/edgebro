@@ -1,0 +1,260 @@
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { useAccounts } from '../../data/accounts';
+import { useCalendarDays } from '../../data/tradingDays';
+import { summarize } from '../../domain/stats';
+import { todayPH } from '../../domain/time';
+import { formatMoney, formatSigned } from '../../lib/format';
+import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Card';
+import { cn } from '../../ui/cn';
+import { Select } from '../../ui/fields';
+import { Segmented } from '../../ui/Segmented';
+import { ErrorState, LoadingState, PageHeader } from '../../ui/states';
+import { SummaryStrip } from '../tradeList/SummaryStrip';
+import {
+  aggregateDays,
+  monthGrid,
+  monthKey,
+  parseMonth,
+  shiftMonth,
+  weekTotal,
+  type DayAgg,
+  type DayTone,
+} from './calendar';
+
+const TONE: Record<DayTone, string> = {
+  profit: 'bg-profit/10 border-profit/30',
+  loss: 'bg-loss/10 border-loss/30',
+  neutral: 'bg-surface-raised border-border',
+  muted: 'bg-surface border-border',
+};
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export function CalendarPage() {
+  const [params, setParams] = useSearchParams();
+  const today = todayPH();
+  const { year, month } = parseMonth(params.get('month'), today);
+  const mode = params.get('mode') === 'backtest' ? 'backtest' : 'live';
+  const metric = params.get('metric') === 'usd' ? 'usd' : 'r';
+  const account = params.get('account');
+  const weeks = useMemo(() => monthGrid(year, month), [year, month]);
+  const range = { from: weeks[0][0].date, to: weeks.at(-1)!.at(-1)!.date };
+  const days = useCalendarDays(range, mode === 'backtest', account);
+  const accounts = useAccounts();
+
+  const aggs = useMemo(() => aggregateDays(days.data ?? []), [days.data]);
+  const monthSummary = useMemo(
+    () =>
+      summarize(
+        (days.data ?? [])
+          .filter((d) => d.date.startsWith(monthKey(year, month)))
+          .flatMap((d) => d.trades),
+      ),
+    [days.data, year, month],
+  );
+
+  function update(patch: Record<string, string | null>) {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v == null) next.delete(k);
+      else next.set(k, v);
+    }
+    setParams(next, { replace: true });
+  }
+
+  const go = (delta: number) => {
+    const m = shiftMonth(year, month, delta);
+    update({ month: monthKey(m.year, m.month) });
+  };
+
+  const title = new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+
+  return (
+    <>
+      <PageHeader
+        title="Calendar"
+        actions={
+          <Segmented
+            label="Live or backtest"
+            value={mode}
+            onChange={(v) => update({ mode: v === 'live' ? null : v })}
+            options={[
+              { value: 'live', label: 'Live' },
+              { value: 'backtest', label: 'Backtest' },
+            ]}
+          />
+        }
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" aria-label="Previous month" onClick={() => go(-1)}>
+            ‹
+          </Button>
+          <h2 className="min-w-36 text-center text-base font-semibold">{title}</h2>
+          <Button variant="ghost" size="sm" aria-label="Next month" onClick={() => go(1)}>
+            ›
+          </Button>
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => update({ month: null })}>
+          Today
+        </Button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Select
+            aria-label="Account"
+            className="h-8 w-auto"
+            value={account ?? ''}
+            onChange={(e) => update({ account: e.target.value || null })}
+          >
+            <option value="">All accounts</option>
+            {(accounts.data ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </Select>
+          <Segmented
+            label="Show R or dollars"
+            value={metric}
+            onChange={(v) => update({ metric: v === 'r' ? null : v })}
+            options={[
+              { value: 'r', label: 'R' },
+              { value: 'usd', label: '$' },
+            ]}
+          />
+        </div>
+      </div>
+
+      {days.isPending ? (
+        <LoadingState />
+      ) : days.isError ? (
+        <ErrorState error={days.error} onRetry={() => void days.refetch()} />
+      ) : (
+        <div className="flex flex-col gap-6">
+          <Card flush className="overflow-hidden">
+            <div className="grid grid-cols-7 border-b border-border text-xs text-muted lg:grid-cols-[repeat(7,minmax(0,1fr))_7rem]">
+              {WEEKDAYS.map((d) => (
+                <div key={d} className="px-2 py-2 text-center sm:text-left">
+                  {d}
+                </div>
+              ))}
+              <div className="hidden px-2 py-2 text-right lg:block">Week</div>
+            </div>
+            {weeks.map((week) => {
+              const total = weekTotal(week, aggs);
+              return (
+                <div
+                  key={week[0].date}
+                  className="grid grid-cols-7 gap-1 p-1 lg:grid-cols-[repeat(7,minmax(0,1fr))_7rem]"
+                >
+                  {week.map((cell) => (
+                    <DayCellView
+                      key={cell.date}
+                      date={cell.date}
+                      inMonth={cell.inMonth}
+                      weekend={cell.weekend}
+                      today={cell.date === today}
+                      agg={aggs.get(cell.date)}
+                      metric={metric}
+                      mode={mode}
+                    />
+                  ))}
+                  <div className="hidden flex-col items-end justify-center px-2 text-right lg:flex">
+                    {total.count > 0 && (
+                      <>
+                        <Value metric={metric} r={total.r} pnl={total.pnl} />
+                        <span className="text-xs text-muted">
+                          {total.count} trade{total.count === 1 ? '' : 's'}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+          <SummaryStrip s={monthSummary} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Value({ metric, r, pnl }: { metric: 'r' | 'usd'; r: number; pnl: number }) {
+  const n = metric === 'r' ? r : pnl;
+  const tone = n > 0 ? 'text-profit' : n < 0 ? 'text-loss' : 'text-muted';
+  return (
+    <span className={cn('text-xs font-semibold num sm:text-sm', tone)}>
+      {metric === 'r' ? formatSigned(r, 1, 'R') : formatMoney(pnl)}
+    </span>
+  );
+}
+
+function DayCellView({
+  date,
+  inMonth,
+  weekend,
+  today,
+  agg,
+  metric,
+  mode,
+}: {
+  date: string;
+  inMonth: boolean;
+  weekend: boolean;
+  today: boolean;
+  agg: DayAgg | undefined;
+  metric: 'r' | 'usd';
+  mode: 'live' | 'backtest';
+}) {
+  const day = Number(date.slice(8));
+  const className = cn(
+    'flex aspect-square min-w-0 flex-col justify-between rounded-md border p-1.5 sm:aspect-auto sm:min-h-24 sm:p-2',
+    agg ? TONE[agg.tone] : 'border-transparent',
+    !inMonth && 'opacity-35',
+    weekend && !agg && 'opacity-50',
+  );
+  const content = (
+    <>
+      <span
+        className={cn(
+          'text-xs num',
+          today
+            ? 'grid size-5 place-items-center rounded-full bg-accent text-accent-contrast'
+            : 'text-muted',
+        )}
+      >
+        {day}
+      </span>
+      {agg && (
+        <div className="flex min-w-0 flex-col items-start">
+          {agg.tone !== 'muted' && <Value metric={metric} r={agg.r} pnl={agg.pnl} />}
+          <span className="hidden truncate text-xs text-muted sm:block">
+            {agg.count} trade{agg.count === 1 ? '' : 's'}
+          </span>
+        </div>
+      )}
+    </>
+  );
+
+  if (!agg) return <div className={className}>{content}</div>;
+  const to =
+    agg.dayIds.length === 1
+      ? `/days/${agg.dayIds[0]}`
+      : `/trades?from=${date}&to=${date}${mode === 'backtest' ? '&mode=backtest' : ''}`;
+  return (
+    <Link
+      to={to}
+      className={cn(className, 'transition-colors hover:border-muted')}
+      aria-label={`${date}: ${agg.count} trades`}
+    >
+      {content}
+    </Link>
+  );
+}
