@@ -1,0 +1,197 @@
+export type Direction = 'buy' | 'sell';
+export type OrderType = 'market' | 'buy_limit' | 'sell_limit';
+export type Bias = 'bullish' | 'bearish' | 'consolidating';
+export type Result = 'full_tp' | 'partial_tp' | 'be' | 'partial_sl' | 'full_sl' | 'cancelled';
+export type Outcome = 'win' | 'loss' | 'breakeven' | 'cancelled';
+export type Grade = 'A+' | 'A-' | 'B' | 'C+' | 'C-' | 'F';
+
+export interface SymbolSpec {
+  pipSize: number;
+  digits: number;
+  contractSize: number;
+}
+
+export const SYMBOLS: Record<string, SymbolSpec> = {
+  XAUUSD: { pipSize: 0.1, digits: 2, contractSize: 100 },
+};
+
+export const DEFAULT_SYMBOL = 'XAUUSD';
+
+export function specFor(symbol: string): SymbolSpec {
+  return SYMBOLS[symbol] ?? SYMBOLS[DEFAULT_SYMBOL];
+}
+
+export const ORDER_TYPES: Record<OrderType, string> = {
+  market: 'Market Execute',
+  buy_limit: 'Buy Limit',
+  sell_limit: 'Sell Limit',
+};
+
+export const BIASES: Record<Bias, string> = {
+  bullish: 'Bullish',
+  bearish: 'Bearish',
+  consolidating: 'Consolidating',
+};
+
+export const RESULTS: Record<Result, string> = {
+  full_tp: 'Full TP',
+  partial_tp: 'Partial TP',
+  be: 'BE',
+  partial_sl: 'Partial SL',
+  full_sl: 'Full SL',
+  cancelled: 'Cancelled',
+};
+
+export const LOT_QUICK_PICKS = [0.67, 0.8, 1, 1.25, 1.33];
+
+export function round(value: number, digits: number): number {
+  const f = 10 ** digits;
+  return Math.round((value + Number.EPSILON * Math.sign(value)) * f) / f;
+}
+
+export function directionFor(orderType: OrderType, chosen: Direction | null): Direction | null {
+  if (orderType === 'buy_limit') return 'buy';
+  if (orderType === 'sell_limit') return 'sell';
+  return chosen;
+}
+
+export function slFromDistance(
+  entry: number,
+  dist: number,
+  dir: Direction,
+  symbol = DEFAULT_SYMBOL,
+): number {
+  return round(dir === 'buy' ? entry - dist : entry + dist, specFor(symbol).digits);
+}
+
+export function tpFromDistance(
+  entry: number,
+  dist: number,
+  dir: Direction,
+  symbol = DEFAULT_SYMBOL,
+): number {
+  return round(dir === 'buy' ? entry + dist : entry - dist, specFor(symbol).digits);
+}
+
+export function distance(entry: number, price: number, symbol = DEFAULT_SYMBOL): number {
+  return round(Math.abs(entry - price), specFor(symbol).digits);
+}
+
+export function toPips(dollars: number, symbol = DEFAULT_SYMBOL): number {
+  return round(dollars / specFor(symbol).pipSize, 1);
+}
+
+export function fromPips(pips: number, symbol = DEFAULT_SYMBOL): number {
+  return round(pips * specFor(symbol).pipSize, specFor(symbol).digits);
+}
+
+export function levelSideOk(
+  kind: 'sl' | 'tp',
+  entry: number,
+  price: number,
+  dir: Direction,
+): boolean {
+  const below = price < entry;
+  const losingSideIsBelow = dir === 'buy';
+  return kind === 'sl' ? below === losingSideIsBelow : below !== losingSideIsBelow;
+}
+
+export function riskReward(
+  entry: number | null,
+  sl: number | null,
+  tp: number | null,
+): number | null {
+  if (entry == null || sl == null || tp == null) return null;
+  const risk = Math.abs(entry - sl);
+  if (risk === 0) return null;
+  return round(Math.abs(tp - entry) / risk, 2);
+}
+
+export function rMultiple(
+  entry: number,
+  initialSl: number,
+  exit: number,
+  dir: Direction,
+): number | null {
+  const risk = Math.abs(entry - initialSl);
+  if (risk === 0) return null;
+  const move = dir === 'buy' ? exit - entry : entry - exit;
+  return round(move / risk, 2);
+}
+
+export function estimatePnl(
+  entry: number,
+  exit: number,
+  lots: number,
+  dir: Direction,
+  symbol = DEFAULT_SYMBOL,
+): number {
+  const move = dir === 'buy' ? exit - entry : entry - exit;
+  return round(move * lots * specFor(symbol).contractSize, 2);
+}
+
+export function riskAmount(
+  entry: number,
+  sl: number,
+  lots: number,
+  symbol = DEFAULT_SYMBOL,
+): number {
+  return round(Math.abs(entry - sl) * lots * specFor(symbol).contractSize, 2);
+}
+
+export const CHECKS = {
+  check_bias: 'Bias alignment',
+  check_poi: 'High-probability POI',
+  check_entry_model: 'Entry model (LQ sweep + MS)',
+  check_killzone: 'Inside a killzone',
+  check_rr: 'RR of 2 or more',
+} as const;
+
+export type CheckKey = keyof typeof CHECKS;
+export type Checks = Record<CheckKey, boolean>;
+
+export function autoChecks({ rr, killzone }: { rr: number | null; killzone: string | null }) {
+  return {
+    check_rr: rr != null && rr >= 2,
+    check_killzone: !!killzone && killzone.trim() !== '',
+  };
+}
+
+const GRADES: Grade[] = ['A+', 'A-', 'B', 'C+', 'C-', 'F'];
+
+export function ratingFor(checks: Checks): Grade {
+  const unchecked = (Object.keys(CHECKS) as CheckKey[]).filter((k) => !checks[k]).length;
+  return GRADES[unchecked];
+}
+
+export function missedChecks(checks: Checks): string[] {
+  return (Object.keys(CHECKS) as CheckKey[]).filter((k) => !checks[k]).map((k) => CHECKS[k]);
+}
+
+export function outcomeOf(result: Result): Outcome {
+  switch (result) {
+    case 'full_tp':
+    case 'partial_tp':
+      return 'win';
+    case 'full_sl':
+    case 'partial_sl':
+      return 'loss';
+    case 'be':
+      return 'breakeven';
+    case 'cancelled':
+      return 'cancelled';
+  }
+}
+
+export function rFromResult(result: Result, rr: number | null): number | null {
+  switch (result) {
+    case 'full_tp':
+      return rr;
+    case 'full_sl':
+      return -1;
+    case 'be':
+      return 0;
+    default:
+      return null;
+  }
+}
