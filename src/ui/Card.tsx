@@ -1,3 +1,4 @@
+import { cn } from './cn';
 import type { HTMLAttributes } from 'react';
 
 export function Card({
@@ -7,7 +8,7 @@ export function Card({
 }: HTMLAttributes<HTMLDivElement> & { flush?: boolean }) {
   return (
     <div
-      className={`rounded-lg border border-border bg-surface ${flush ? '' : 'p-6'} ${className}`}
+      className={cn('rounded-lg border border-border bg-surface', !flush && 'p-6', className)}
       {...rest}
     />
   );

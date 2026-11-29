@@ -20,6 +20,16 @@ vi.mock('./auth/AuthProvider', () => ({
   ),
 }));
 
+vi.mock('./data/tradingDays', () => ({
+  useTradingDays: () => ({ data: [], isPending: false, isError: false }),
+  useLatestEntryAccountId: () => ({ data: null }),
+  useOpenDay: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+}));
+
+vi.mock('./data/accounts', () => ({
+  useAccounts: () => ({ data: [], isSuccess: true }),
+}));
+
 describe('App', () => {
   it('renders the signed-in home with email and sign-out', () => {
     render(<App />);
