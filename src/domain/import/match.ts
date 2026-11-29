@@ -1,5 +1,5 @@
-import { dateIn } from '../time';
-import { riskReward, rMultiple, type Direction, type Result } from '../trade';
+import { dateIn } from '../time.js';
+import { riskReward, rMultiple, type Direction, type Result } from '../trade.js';
 
 export interface Deal {
   positionId: string;
@@ -161,6 +161,7 @@ export function fillFromDeal(d: Deal, t: CandidateTrade): FillPatch {
   if (t.entry == null && d.openPrice != null) patch.entry = d.openPrice;
   if (!t.opened_at && d.openTime) patch.opened_at = d.openTime;
   if (t.lot_size == null && d.volume != null) patch.lot_size = d.volume;
+  if (d.status === 'cancelled' && !t.result) patch.result = 'cancelled';
   if (d.status === 'closed') {
     patch.exit_price = d.closePrice;
     patch.closed_at = d.closeTime;

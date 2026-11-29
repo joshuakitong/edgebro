@@ -6,7 +6,7 @@ import {
   type CandidateTrade,
   type Deal,
   type Plan,
-} from './match';
+} from './match.js';
 
 type Db = SupabaseClient;
 
