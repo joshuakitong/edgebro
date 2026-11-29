@@ -35,6 +35,7 @@ export interface TradeFormProps {
   isBacktest: boolean;
   onUnitChange: (u: DistUnit) => void;
   checkins?: ReactNode;
+  charts?: ReactNode;
 }
 
 export function Section({
@@ -66,6 +67,7 @@ export function TradeForm(props: TradeFormProps) {
         <ChecklistSection {...props} />
       </div>
       <div className="flex flex-col gap-4">
+        {props.charts}
         <JournalSection {...props} phase="pre" />
         {props.checkins}
         <OutcomeSection {...props} />
