@@ -20,6 +20,8 @@ export interface Account {
   currency: string;
   archived: boolean;
   created_at: string;
+  ingest_token_hint?: string | null;
+  ingest_last_seen_at?: string | null;
 }
 
 export const TAG_KINDS = {
