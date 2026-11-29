@@ -62,6 +62,42 @@ describe('tags', () => {
   });
 });
 
+describe('trading_days', () => {
+  it('allows one live and one backtest day per account and date', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('Days', 'personal') returning id",
+      );
+      const account = acc.rows[0].id;
+      const insert = (backtest: boolean) =>
+        tx.query(
+          'insert into public.trading_days (account_id, date, is_backtest) values ($1, $2, $3) on conflict (account_id, date, is_backtest) do nothing returning id',
+          [account, '2026-11-12', backtest],
+        );
+      expect((await insert(false)).rows).toHaveLength(1);
+      expect((await insert(true)).rows).toHaveLength(1);
+      expect((await insert(false)).rows).toHaveLength(0);
+    });
+  });
+
+  it('defaults the bias timeframes to 4h / 1h / 15m', async () => {
+    const { rows } = await asUser(db, OWNER, (tx) =>
+      tx.query<{ htf_tf: string; mtf_tf: string; ltf_tf: string }>(
+        'select htf_tf, mtf_tf, ltf_tf from public.trading_days limit 1',
+      ),
+    );
+    expect(rows[0]).toEqual({ htf_tf: '4h', mtf_tf: '1h', ltf_tf: '15m' });
+  });
+
+  it('deletes days with their account', async () => {
+    const { rows } = await asUser(db, OWNER, async (tx) => {
+      await tx.query("delete from public.accounts where name = 'Days'");
+      return tx.query('select * from public.trading_days');
+    });
+    expect(rows).toHaveLength(0);
+  });
+});
+
 describe('accounts RLS', () => {
   it('lets the owner insert and read their own accounts', async () => {
     await asUser(db, OWNER, (tx) =>
