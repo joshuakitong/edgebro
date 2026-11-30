@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAccounts } from '../../data/accounts';
+import { useScopedAccounts } from '../../data/accounts';
 import { useScope } from '../../lib/scope';
 import { useAiReviews, useRunReview } from '../../data/aiReviews';
 import type { AiReview } from '../../data/types';
@@ -19,10 +19,10 @@ function daysAgo(today: string, n: number) {
 
 export function ReviewPage() {
   const today = todayPH();
-  const accounts = useAccounts();
   const reviews = useAiReviews();
   const run = useRunReview();
-  const [{ mode, account }, setScope] = useScope();
+  const [{ mode }, setScope] = useScope();
+  const { options: accountOptions, account } = useScopedAccounts();
   const [from, setFrom] = useState(daysAgo(today, 6));
   const [to, setTo] = useState(today);
   const [selected, setSelected] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function ReviewPage() {
                   onChange={(e) => setScope({ account: e.target.value || null })}
                 >
                   <option value="">All accounts</option>
-                  {(accounts.data ?? []).map((a) => (
+                  {accountOptions.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>

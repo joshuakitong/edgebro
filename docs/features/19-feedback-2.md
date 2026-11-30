@@ -28,3 +28,10 @@ Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_im
 - `src/lib/scope.test.ts`: two hooks share one choice and it is stored.
 - Migration test: the rename keeps existing values.
 - Checked in a browser at 1280 wide: calendar, Review, Trades.
+
+## Follow-ups (2026-12-01)
+
+- Calendar weeks start on Sunday; the Week column is centred.
+- Account options follow the mode: Backtest shows only backtest-type accounts, Live every other
+  type. A remembered account from the other mode is ignored (shown as "All accounts") but kept
+  for when you switch back. The New entry dialog filters by its backtest checkbox.

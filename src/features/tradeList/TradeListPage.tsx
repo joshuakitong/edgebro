@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useAccounts } from '../../data/accounts';
+import { accountsForMode, useAccounts, useScopedAccounts } from '../../data/accounts';
 import { tagsOfKind, useTags } from '../../data/tags';
 import { useTradeList } from '../../data/trades';
 import type { TradeListItem } from '../../data/types';
@@ -33,9 +33,10 @@ const GRADES: Grade[] = ['A+', 'A', 'B', 'C', 'F'];
 export function TradeListPage() {
   const [params, setParams] = useSearchParams();
   const [scope, setScope] = useScope();
+  const { account } = useScopedAccounts();
   const filters = useMemo(
-    () => ({ ...parseFilters(params), mode: scope.mode, account: scope.account }),
-    [params, scope],
+    () => ({ ...parseFilters(params), mode: scope.mode, account }),
+    [params, scope.mode, account],
   );
   const trades = useTradeList(filters);
   const [open, setOpen] = useState(false);
@@ -43,8 +44,8 @@ export function TradeListPage() {
 
   function update(patch: Partial<TradeFilters>) {
     const next = { ...filters, ...patch };
-    if (next.mode !== scope.mode || next.account !== scope.account)
-      setScope({ mode: next.mode, account: next.account });
+    if (next.mode !== filters.mode) setScope({ mode: next.mode });
+    if (next.account !== filters.account) setScope({ account: next.account });
     // Mode and account live in the shared scope, not the URL.
     setParams(filtersToParams({ ...next, mode: 'live', account: null }), { replace: true });
   }
@@ -136,7 +137,7 @@ function FilterBar({
           onChange={(e) => update({ account: e.target.value || null })}
         >
           <option value="">All accounts</option>
-          {(accounts.data ?? []).map((a) => (
+          {accountsForMode(accounts.data ?? [], filters.mode).map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
               {a.archived ? ' (archived)' : ''}
