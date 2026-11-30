@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
+import { useScope } from '../../lib/scope';
 import { useTradingDays } from '../../data/tradingDays';
 import type { TradingDay } from '../../data/types';
 import { formatDay, groupByMonth } from '../../domain/time';
@@ -13,8 +14,8 @@ import { NewEntryDialog } from './NewEntryDialog';
 type View = 'live' | 'backtest';
 
 export function JournalPage() {
-  const [params, setParams] = useSearchParams();
-  const view: View = params.get('view') === 'backtest' ? 'backtest' : 'live';
+  const [scope, setScope] = useScope();
+  const view: View = scope.mode;
   const days = useTradingDays(view === 'backtest');
   const [creating, setCreating] = useState(false);
 
@@ -28,7 +29,7 @@ export function JournalPage() {
         <Segmented
           label="Live or backtest"
           value={view}
-          onChange={(v) => setParams(v === 'live' ? {} : { view: v })}
+          onChange={(mode) => setScope({ mode })}
           options={[
             { value: 'live', label: 'Live' },
             { value: 'backtest', label: 'Backtest' },

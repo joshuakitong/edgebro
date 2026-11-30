@@ -44,7 +44,9 @@ export function Input({ className = '', ...rest }: InputHTMLAttributes<HTMLInput
 }
 
 export function Select({ className = '', ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(control, 'h-9', className)} {...rest} />;
+  // appearance-none drops the native arrow, which Windows repaints white with a blue glow on
+  // hover; index.css draws a fixed muted caret instead.
+  return <select className={cn(control, 'h-9 appearance-none pr-8', className)} {...rest} />;
 }
 
 export function Textarea({ className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {

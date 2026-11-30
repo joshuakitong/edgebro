@@ -1,0 +1,30 @@
+# 19 · Second feedback pass
+
+User feedback after testing the MetriX import (2026-12-01).
+
+## Changes
+
+1. **Imported, not Draft.** Trades created by a MetriX import or MT5 sync carry an "Imported"
+   label that stays after editing; saving no longer clears it, so nothing needs revisiting.
+   Column `trades.is_draft` is renamed `is_imported` (values kept). The trade list filter is
+   "Imported only" (`?imported=1`).
+2. **Paste hint** reads "Ctrl+V" (Windows only).
+3. **Calendar:** weekly totals are a separate card to the right of the month, rows lined up with
+   the weeks (desktop only, as before). Days without trades get a faint outline.
+4. **Dropdowns** use `appearance-none` with a fixed muted caret, so hover no longer turns the
+   arrow white or shows the native blue glow.
+5. **Review page:** the Live/Backtest switch is only as wide as its two options.
+6. **Shared scope.** Live/Backtest and the account filter are one preference stored in this
+   browser (`localStorage` key `edgebro.scope`), read by Journal, Trades, Calendar, Reports and
+   Review. It survives page changes, reloads and sign-out. Mode and account no longer go in the
+   URL. Journal has no account filter, so it only follows Live/Backtest.
+
+## Data changes
+
+Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_imported`.
+
+## Tests
+
+- `src/lib/scope.test.ts`: two hooks share one choice and it is stored.
+- Migration test: the rename keeps existing values.
+- Checked in a browser at 1280 wide: calendar, Review, Trades.

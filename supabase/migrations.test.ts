@@ -446,3 +446,26 @@ describe('ui pass migration', () => {
     await expect(insert('B', 0)).rejects.toThrow(/check constraint/);
   });
 });
+
+describe('imported flag', () => {
+  it('renames is_draft to is_imported and keeps the values', async () => {
+    const old = await freshDb({ before: '20261202100000_imported_flag.sql' });
+    await asUser(old, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('I', 'personal') returning id",
+      );
+      const day = await tx.query<{ id: string }>(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-12') returning id",
+        [acc.rows[0].id],
+      );
+      await tx.query(
+        "insert into public.trades (trading_day_id, order_type, direction, is_draft) values ($1, 'market', 'buy', true)",
+        [day.rows[0].id],
+      );
+    });
+    await applyMigration(old, '20261202100000_imported_flag.sql');
+    const { rows } = await old.query('select is_imported from public.trades');
+    expect(rows).toEqual([{ is_imported: true }]);
+    await old.close();
+  }, 60_000);
+});

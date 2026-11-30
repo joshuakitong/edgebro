@@ -50,6 +50,10 @@ Dev first; prod only after testing, per the workflow rules.
   from `src/domain/trade.ts`) so lists and reports can query them. RR and distances aren't stored.
 - **R uses the initial SL** (before any check-in moved it), from `trade_adjustments`.
 - **Win rate** = wins ÷ (wins + losses + BE). Cancelled and open trades never count.
+- **Imported trades** (MetriX CSV or MT5 sync, no journaled match) are flagged `is_imported`
+  and labelled "Imported" for good; editing never clears it.
+- **Live/Backtest and account** are one shared preference in localStorage (`edgebro.scope`),
+  used by every page and kept across sign-out; they are not in the URL.
 - **Killzone and POI type are stored as label text**, so renaming a preset doesn't rewrite history.
 - **Server code** (`api/`, `src/server/`, `src/domain/import`, `src/domain/stats|reports`) uses
   `.js` import specifiers so it runs under plain Node ESM on Vercel.

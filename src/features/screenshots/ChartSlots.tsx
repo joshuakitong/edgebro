@@ -23,9 +23,7 @@ export function ChartSection({
   return (
     <Section
       title={title}
-      aside={
-        <span className="hidden text-xs text-muted sm:block">Click a slot, then Ctrl/⌘+V</span>
-      }
+      aside={<span className="hidden text-xs text-muted sm:block">Click a slot, then Ctrl+V</span>}
     >
       {isOutcome && (
         <div className="flex items-center gap-2">

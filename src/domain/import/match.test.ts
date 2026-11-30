@@ -156,7 +156,7 @@ describe('draftFromDeal', () => {
       entry: 4012.5,
       result: 'full_tp',
       r_multiple: 2,
-      is_draft: true,
+      is_imported: true,
       mt5_position_id: 'p1',
       check_rr: true,
     });
