@@ -1,0 +1,373 @@
+import type { Tag, TradeColumns, TradeDetail, TradingDay } from '../../data/types';
+import { dateIn, timeIn, zonedToUtc } from '../../domain/time';
+import {
+  autoChecks,
+  DEFAULT_SYMBOL,
+  directionFor,
+  distance,
+  estimatePnl,
+  fromPips,
+  levelSideOk,
+  missedChecks,
+  ratingFor,
+  rFromResult,
+  riskAmount,
+  riskReward,
+  rMultiple,
+  slFromDistance,
+  toPips,
+  tpFromDistance,
+  type Bias,
+  type Checks,
+  type Direction,
+  type Grade,
+  type OrderType,
+  type Result,
+} from '../../domain/trade';
+import { parseNumber } from '../../lib/format';
+
+export type DistUnit = '$' | 'pips';
+
+export interface Level {
+  price: string;
+  dist: string;
+  unit: DistUnit;
+  source: 'price' | 'dist';
+}
+
+export interface TradeDraft {
+  symbol: string;
+  orderType: OrderType;
+  chosenDirection: Direction | null;
+  lot: string;
+  entry: string;
+  sl: Level;
+  tp: Level;
+  tradeBias: Bias | null;
+  poiTf: string;
+  poiType: string | null;
+  poiNote: string;
+  secondaryPoiIds: string[];
+  confluenceIds: string[];
+  entryModel: string;
+  entriesExits: string;
+  killzone: string | null;
+  checkBias: boolean;
+  checkPoi: boolean;
+  checkEntryModel: boolean;
+  openedTime: string;
+  closedDate: string;
+  closedTime: string;
+  preJournal: string;
+  postJournal: string;
+  preEmotionIds: string[];
+  postEmotionIds: string[];
+  result: Result | null;
+  exitPrice: string;
+  pnl: string;
+  fees: string;
+  swap: string;
+  rOverride: string;
+  mistakeIds: string[];
+  followedPlan: boolean | null;
+  tradeManagement: string;
+  notes: string;
+}
+
+const emptyLevel = (unit: DistUnit): Level => ({ price: '', dist: '', unit, source: 'price' });
+
+export function newDraft(
+  day: Pick<TradingDay, 'date' | 'is_backtest'>,
+  unit: DistUnit = '$',
+  now = new Date(),
+): TradeDraft {
+  const isToday = !day.is_backtest && dateIn(now) === day.date;
+  return {
+    symbol: DEFAULT_SYMBOL,
+    orderType: 'market',
+    chosenDirection: null,
+    lot: '',
+    entry: '',
+    sl: emptyLevel(unit),
+    tp: emptyLevel(unit),
+    tradeBias: null,
+    poiTf: '15m',
+    poiType: null,
+    poiNote: '',
+    secondaryPoiIds: [],
+    confluenceIds: [],
+    entryModel: '',
+    entriesExits: '',
+    killzone: null,
+    checkBias: false,
+    checkPoi: false,
+    checkEntryModel: false,
+    openedTime: isToday ? timeIn(now) : '',
+    closedDate: '',
+    closedTime: '',
+    preJournal: '',
+    postJournal: '',
+    preEmotionIds: [],
+    postEmotionIds: [],
+    result: null,
+    exitPrice: '',
+    pnl: '',
+    fees: '',
+    swap: '',
+    rOverride: '',
+    mistakeIds: [],
+    followedPlan: null,
+    tradeManagement: '',
+    notes: '',
+  };
+}
+
+const str = (n: number | null | undefined) => (n == null ? '' : String(n));
+
+export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'): TradeDraft {
+  const kindOf = new Map(tags.map((tag) => [tag.id, tag.kind]));
+  const linked = (kind: Tag['kind']) =>
+    t.trade_tags.map((l) => l.tag_id).filter((id) => kindOf.get(id) === kind);
+  const emotions = (phase: 'pre' | 'post') =>
+    t.journal_emotions.filter((e) => e.phase === phase).map((e) => e.tag_id);
+
+  return {
+    symbol: t.symbol,
+    orderType: t.order_type,
+    chosenDirection: t.direction,
+    lot: str(t.lot_size),
+    entry: str(t.entry),
+    sl: { price: str(t.sl), dist: '', unit, source: 'price' },
+    tp: { price: str(t.tp), dist: '', unit, source: 'price' },
+    tradeBias: t.trade_bias,
+    poiTf: t.poi_tf ?? '',
+    poiType: t.poi_type,
+    poiNote: t.poi_note ?? '',
+    secondaryPoiIds: linked('secondary_poi'),
+    confluenceIds: linked('confluence'),
+    entryModel: t.entry_model ?? '',
+    entriesExits: t.entries_exits ?? '',
+    killzone: t.killzone,
+    checkBias: t.check_bias,
+    checkPoi: t.check_poi,
+    checkEntryModel: t.check_entry_model,
+    openedTime: t.opened_at ? timeIn(new Date(t.opened_at)) : '',
+    closedDate: t.closed_at ? dateIn(new Date(t.closed_at)) : '',
+    closedTime: t.closed_at ? timeIn(new Date(t.closed_at)) : '',
+    preJournal: t.pre_journal ?? '',
+    postJournal: t.post_journal ?? '',
+    preEmotionIds: emotions('pre'),
+    postEmotionIds: emotions('post'),
+    result: t.result,
+    exitPrice: str(t.exit_price),
+    pnl: str(t.pnl),
+    fees: str(t.fees),
+    swap: str(t.swap),
+    rOverride: '',
+    mistakeIds: linked('mistake'),
+    followedPlan: t.followed_plan,
+    tradeManagement: t.trade_management ?? '',
+    notes: t.notes ?? '',
+  };
+}
+
+function distDollars(level: Level, symbol: string): number | null {
+  const n = parseNumber(level.dist);
+  if (n == null) return null;
+  return level.unit === 'pips' ? fromPips(n, symbol) : n;
+}
+
+export function levelPrice(
+  level: Level,
+  kind: 'sl' | 'tp',
+  entry: number | null,
+  dir: Direction | null,
+  symbol: string,
+): number | null {
+  if (level.source === 'price') return parseNumber(level.price);
+  const d = distDollars(level, symbol);
+  if (d == null || entry == null || dir == null) return null;
+  return kind === 'sl'
+    ? slFromDistance(entry, d, dir, symbol)
+    : tpFromDistance(entry, d, dir, symbol);
+}
+
+/** The distance to show in the level's unit, derived when the user typed a price. */
+export function levelDistText(level: Level, entry: number | null, symbol: string): string {
+  if (level.source === 'dist') return level.dist;
+  const p = parseNumber(level.price);
+  if (p == null || entry == null) return '';
+  const d = distance(entry, p, symbol);
+  return String(level.unit === 'pips' ? toPips(d, symbol) : d);
+}
+
+/** The price to show, derived when the user typed a distance. */
+export function levelPriceText(
+  level: Level,
+  kind: 'sl' | 'tp',
+  entry: number | null,
+  dir: Direction | null,
+  symbol: string,
+): string {
+  if (level.source === 'price') return level.price;
+  const p = levelPrice(level, kind, entry, dir, symbol);
+  return p == null ? '' : String(p);
+}
+
+export function switchUnit(level: Level, unit: DistUnit, symbol: string): Level {
+  if (level.unit === unit) return level;
+  if (level.source === 'price') return { ...level, unit };
+  const d = distDollars(level, symbol);
+  if (d == null) return { ...level, unit, dist: '' };
+  return { ...level, unit, dist: String(unit === 'pips' ? toPips(d, symbol) : d) };
+}
+
+export interface Derived {
+  direction: Direction | null;
+  entry: number | null;
+  sl: number | null;
+  tp: number | null;
+  slDist: number | null;
+  tpDist: number | null;
+  rr: number | null;
+  lot: number | null;
+  risk: number | null;
+  checks: Checks;
+  autoChecked: { check_rr: boolean; check_killzone: boolean };
+  rating: Grade;
+  missed: string[];
+  warnings: string[];
+  exit: number | null;
+  rComputed: number | null;
+  r: number | null;
+  pnlEstimate: number | null;
+  filled: boolean;
+}
+
+export function derive(d: TradeDraft, initialSl: number | null = null): Derived {
+  const direction = directionFor(d.orderType, d.chosenDirection);
+  const entry = parseNumber(d.entry);
+  const sl = levelPrice(d.sl, 'sl', entry, direction, d.symbol);
+  const tp = levelPrice(d.tp, 'tp', entry, direction, d.symbol);
+  const slDist = entry != null && sl != null ? distance(entry, sl, d.symbol) : null;
+  const tpDist = entry != null && tp != null ? distance(entry, tp, d.symbol) : null;
+  const rr = riskReward(entry, sl, tp);
+  const lot = parseNumber(d.lot);
+  const risk =
+    entry != null && sl != null && lot != null ? riskAmount(entry, sl, lot, d.symbol) : null;
+  const autoChecked = autoChecks({ rr, killzone: d.killzone });
+  const checks: Checks = {
+    check_bias: d.checkBias,
+    check_poi: d.checkPoi,
+    check_entry_model: d.checkEntryModel,
+    ...autoChecked,
+  };
+
+  const warnings: string[] = [];
+  if (direction && entry != null) {
+    if (sl != null && sl !== entry && !levelSideOk('sl', entry, sl, direction))
+      warnings.push(`SL is on the wrong side of entry for a ${direction}.`);
+    if (tp != null && tp !== entry && !levelSideOk('tp', entry, tp, direction))
+      warnings.push(`TP is on the wrong side of entry for a ${direction}.`);
+  }
+  if (rr != null && rr < 2) warnings.push(`RR is ${rr}, under 2.`);
+
+  const filled = d.result !== 'cancelled';
+  const exit = filled ? parseNumber(d.exitPrice) : null;
+  const riskSl = initialSl ?? sl;
+  let rComputed: number | null = null;
+  if (filled && exit != null && entry != null && riskSl != null && direction) {
+    rComputed = rMultiple(entry, riskSl, exit, direction);
+  } else if (d.result && filled) {
+    const initialRr = riskReward(entry, riskSl, tp);
+    rComputed = rFromResult(d.result, initialRr);
+  }
+  const override = parseNumber(d.rOverride);
+  const pnlEstimate =
+    filled && exit != null && entry != null && lot != null && direction
+      ? estimatePnl(entry, exit, lot, direction, d.symbol)
+      : null;
+
+  return {
+    direction,
+    entry,
+    sl,
+    tp,
+    slDist,
+    tpDist,
+    rr,
+    lot,
+    risk,
+    checks,
+    autoChecked,
+    rating: ratingFor(checks),
+    missed: missedChecks(checks),
+    warnings,
+    exit,
+    rComputed,
+    r: filled && d.result ? (override ?? rComputed) : null,
+    pnlEstimate,
+    filled,
+  };
+}
+
+export function validate(d: TradeDraft): string[] {
+  const errors: string[] = [];
+  if (!directionFor(d.orderType, d.chosenDirection)) errors.push('Pick Buy or Sell.');
+  if (parseNumber(d.entry) == null) errors.push('Enter the entry price.');
+  if (d.closedTime && !d.closedDate) errors.push('Add the exit date.');
+  return errors;
+}
+
+const text = (s: string) => (s.trim() === '' ? null : s.trim());
+
+export function toColumns(
+  d: TradeDraft,
+  day: Pick<TradingDay, 'id' | 'date'>,
+  initialSl: number | null = null,
+): Omit<TradeColumns, 'mt5_position_id' | 'is_draft'> {
+  const x = derive(d, initialSl);
+  if (!x.direction) throw new Error('Trade has no direction');
+  const filled = x.filled;
+  return {
+    trading_day_id: day.id,
+    symbol: d.symbol,
+    order_type: d.orderType,
+    direction: x.direction,
+    lot_size: x.lot,
+    entry: x.entry,
+    sl: x.sl,
+    tp: x.tp,
+    trade_bias: d.tradeBias,
+    poi_tf: text(d.poiTf),
+    poi_type: d.poiType,
+    poi_note: text(d.poiNote),
+    entry_model: text(d.entryModel),
+    entries_exits: text(d.entriesExits),
+    killzone: d.killzone,
+    trade_management: text(d.tradeManagement),
+    notes: text(d.notes),
+    pre_journal: text(d.preJournal),
+    post_journal: text(d.postJournal),
+    result: d.result,
+    opened_at: d.openedTime ? zonedToUtc(day.date, d.openedTime) : null,
+    closed_at:
+      filled && d.closedDate && d.closedTime ? zonedToUtc(d.closedDate, d.closedTime) : null,
+    exit_price: x.exit,
+    pnl: filled ? parseNumber(d.pnl) : null,
+    fees: filled ? parseNumber(d.fees) : null,
+    swap: filled ? parseNumber(d.swap) : null,
+    r_multiple: x.r,
+    rating: x.rating,
+    ...x.checks,
+    followed_plan: d.followedPlan,
+  };
+}
+
+export function linkIds(d: TradeDraft, isBacktest: boolean) {
+  return {
+    tagIds: [...d.secondaryPoiIds, ...d.confluenceIds, ...d.mistakeIds],
+    pre: isBacktest ? [] : d.preEmotionIds,
+    post: isBacktest ? [] : d.postEmotionIds,
+  };
+}

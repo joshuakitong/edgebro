@@ -1,0 +1,591 @@
+import type { ReactNode } from 'react';
+import { tagsOfKind, useTags } from '../../data/tags';
+import { formatDay, formatTimePair, zonedToUtc } from '../../domain/time';
+import {
+  CHECKS,
+  LOT_QUICK_PICKS,
+  ORDER_TYPES,
+  RESULTS,
+  SYMBOLS,
+  toPips,
+  type CheckKey,
+  type Direction,
+  type OrderType,
+  type Result,
+} from '../../domain/trade';
+import { formatMoney, formatSigned } from '../../lib/format';
+import { Card } from '../../ui/Card';
+import { Chip } from '../../ui/Chip';
+import { Checkbox, Field, Input, Select, Textarea } from '../../ui/fields';
+import { Segmented } from '../../ui/Segmented';
+import { BiasPicker } from '../journal/BiasPicker';
+import { TagPicker } from '../tags/TagPicker';
+import { LevelInput } from './LevelInput';
+import { GradeBadge } from './TradeBadges';
+import type { Derived, DistUnit, TradeDraft } from './tradeDraft';
+import { RESULT_TONE, rTone } from './tradeStyle';
+
+const POI_TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', 'D', 'W'];
+
+export interface TradeFormProps {
+  draft: TradeDraft;
+  set: (patch: Partial<TradeDraft>) => void;
+  derived: Derived;
+  dayDate: string;
+  isBacktest: boolean;
+  onUnitChange: (u: DistUnit) => void;
+  checkins?: ReactNode;
+  charts?: ReactNode;
+}
+
+export function Section({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+export function TradeForm(props: TradeFormProps) {
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="flex flex-col gap-4">
+        <OrderSection {...props} />
+        <AnalysisSection {...props} />
+        <ChecklistSection {...props} />
+      </div>
+      <div className="flex flex-col gap-4">
+        {props.charts}
+        <JournalSection {...props} phase="pre" />
+        {props.checkins}
+        <OutcomeSection {...props} />
+        <JournalSection {...props} phase="post" />
+        <ReviewSection {...props} />
+      </div>
+    </div>
+  );
+}
+
+function OrderSection({ draft, set, derived, dayDate, onUnitChange }: TradeFormProps) {
+  const symbol = draft.symbol;
+  return (
+    <Section title="Order">
+      <div className="flex flex-wrap items-end gap-3">
+        <Segmented<OrderType>
+          label="Order type"
+          value={draft.orderType}
+          onChange={(v) => set({ orderType: v })}
+          options={(Object.keys(ORDER_TYPES) as OrderType[]).map((v) => ({
+            value: v,
+            label: ORDER_TYPES[v],
+          }))}
+        />
+        {draft.orderType === 'market' && (
+          <Segmented<Direction | ''>
+            label="Direction"
+            value={draft.chosenDirection ?? ''}
+            onChange={(v) => set({ chosenDirection: v || null })}
+            options={[
+              { value: 'buy', label: 'Buy' },
+              { value: 'sell', label: 'Sell' },
+            ]}
+          />
+        )}
+        {Object.keys(SYMBOLS).length > 1 && (
+          <Select
+            aria-label="Symbol"
+            value={symbol}
+            onChange={(e) => set({ symbol: e.target.value })}
+            className="w-32"
+          >
+            {Object.keys(SYMBOLS).map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </Select>
+        )}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Lot size">
+          {(id) => (
+            <Input
+              id={id}
+              inputMode="decimal"
+              className="num"
+              value={draft.lot}
+              onChange={(e) => set({ lot: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="Entry price">
+          {(id) => (
+            <Input
+              id={id}
+              inputMode="decimal"
+              className="num"
+              value={draft.entry}
+              onChange={(e) => set({ entry: e.target.value })}
+            />
+          )}
+        </Field>
+      </div>
+
+      <div className="-mt-2 flex flex-wrap items-center gap-1">
+        <span className="mr-1 text-xs text-muted">Lots</span>
+        {LOT_QUICK_PICKS.map((l) => (
+          <Chip
+            key={l}
+            selected={derived.lot === l}
+            onClick={() => set({ lot: String(l) })}
+            className="h-6 px-2.5 num"
+          >
+            {l}
+          </Chip>
+        ))}
+      </div>
+
+      <LevelInput
+        kind="sl"
+        level={draft.sl}
+        onChange={(sl) => set({ sl })}
+        entry={derived.entry}
+        direction={derived.direction}
+        symbol={symbol}
+        onUnitChange={onUnitChange}
+      />
+      <LevelInput
+        kind="tp"
+        level={draft.tp}
+        onChange={(tp) => set({ tp })}
+        entry={derived.entry}
+        direction={derived.direction}
+        symbol={symbol}
+        onUnitChange={onUnitChange}
+      />
+
+      <dl className="grid grid-cols-3 gap-3 rounded-lg bg-bg px-4 py-3">
+        <Stat label="RR">
+          <span className={derived.rr != null && derived.rr < 2 ? 'text-warn' : ''}>
+            {derived.rr ?? '—'}
+          </span>
+        </Stat>
+        <Stat label="SL / TP">
+          {derived.slDist ?? '—'} / {derived.tpDist ?? '—'}
+          {derived.slDist != null && (
+            <span className="block text-xs text-muted">
+              {toPips(derived.slDist, symbol)} /{' '}
+              {derived.tpDist != null ? toPips(derived.tpDist, symbol) : '—'} pips
+            </span>
+          )}
+        </Stat>
+        <Stat label="Risk">{derived.risk != null ? formatMoney(derived.risk) : '—'}</Stat>
+      </dl>
+      {derived.warnings.length > 0 && (
+        <ul className="flex flex-col gap-1 text-xs text-warn">
+          {derived.warnings.map((w) => (
+            <li key={w}>⚠ {w}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label="Entry time (PHT)"
+          hint={
+            draft.openedTime
+              ? formatTimePair(zonedToUtc(dayDate, draft.openedTime))
+              : formatDay(dayDate)
+          }
+        >
+          {(id) => (
+            <Input
+              id={id}
+              type="time"
+              value={draft.openedTime}
+              onChange={(e) => set({ openedTime: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field
+          label="Exit (PHT)"
+          hint={
+            draft.closedDate && draft.closedTime
+              ? formatTimePair(zonedToUtc(draft.closedDate, draft.closedTime))
+              : undefined
+          }
+        >
+          {(id) => (
+            <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
+              <Input
+                id={id}
+                type="date"
+                aria-label="Exit date"
+                className="min-w-0"
+                value={draft.closedDate}
+                onChange={(e) => set({ closedDate: e.target.value })}
+              />
+              <Input
+                type="time"
+                aria-label="Exit time"
+                value={draft.closedTime}
+                onChange={(e) =>
+                  set({ closedTime: e.target.value, closedDate: draft.closedDate || dayDate })
+                }
+                className="min-w-0"
+              />
+            </div>
+          )}
+        </Field>
+      </div>
+    </Section>
+  );
+}
+
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="mt-0.5 font-medium num">{children}</dd>
+    </div>
+  );
+}
+
+function AnalysisSection({ draft, set }: TradeFormProps) {
+  const tags = useTags();
+  const killzones = tagsOfKind(tags.data, 'killzone', true);
+  const poiTypes = tagsOfKind(tags.data, 'poi_type', true);
+  const idOf = (list: typeof killzones, label: string | null) =>
+    list.find((t) => t.label === label)?.id;
+  const labelOf = (list: typeof killzones, ids: string[]) =>
+    list.find((t) => t.id === ids[0])?.label ?? null;
+  const kzId = idOf(killzones, draft.killzone);
+  const poiId = idOf(poiTypes, draft.poiType);
+
+  return (
+    <Section title="Analysis">
+      <Field label="Trade bias">
+        {() => (
+          <BiasPicker
+            label="Trade bias"
+            value={draft.tradeBias}
+            onChange={(b) => set({ tradeBias: b })}
+          />
+        )}
+      </Field>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-medium text-muted">Point of interest</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            aria-label="POI timeframe"
+            value={draft.poiTf}
+            onChange={(e) => set({ poiTf: e.target.value })}
+            className="w-20"
+          >
+            <option value="">—</option>
+            {POI_TIMEFRAMES.map((tf) => (
+              <option key={tf}>{tf}</option>
+            ))}
+          </Select>
+          <TagPicker
+            kind="poi_type"
+            label="POI type"
+            single
+            allowAdd
+            selected={poiId ? [poiId] : []}
+            onChange={(ids) => set({ poiType: labelOf(poiTypes, ids) })}
+          />
+        </div>
+        <Input
+          aria-label="POI note"
+          placeholder="POI note (optional)"
+          value={draft.poiNote}
+          onChange={(e) => set({ poiNote: e.target.value })}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted">Secondary</span>
+          <TagPicker
+            kind="secondary_poi"
+            label="Secondary POI"
+            selected={draft.secondaryPoiIds}
+            onChange={(ids) => set({ secondaryPoiIds: ids })}
+          />
+        </div>
+      </div>
+
+      <Field label="Entry model">
+        {(id) => (
+          <div className="flex flex-col gap-2">
+            <TagPicker
+              kind="confluence"
+              label="Confluences"
+              selected={draft.confluenceIds}
+              onChange={(ids) => set({ confluenceIds: ids })}
+            />
+            <Input
+              id={id}
+              placeholder="LQ + MS, …"
+              value={draft.entryModel}
+              onChange={(e) => set({ entryModel: e.target.value })}
+            />
+          </div>
+        )}
+      </Field>
+
+      <Field label="Entries and exits" hint="Why the entry, SL and TP sit where they do.">
+        {(id) => (
+          <Textarea
+            id={id}
+            value={draft.entriesExits}
+            onChange={(e) => set({ entriesExits: e.target.value })}
+          />
+        )}
+      </Field>
+
+      <Field label="Killzone">
+        {() => (
+          <TagPicker
+            kind="killzone"
+            label="Killzone"
+            single
+            selected={kzId ? [kzId] : []}
+            onChange={(ids) => set({ killzone: labelOf(killzones, ids) })}
+          />
+        )}
+      </Field>
+    </Section>
+  );
+}
+
+const MANUAL: Record<'check_bias' | 'check_poi' | 'check_entry_model', keyof TradeDraft> = {
+  check_bias: 'checkBias',
+  check_poi: 'checkPoi',
+  check_entry_model: 'checkEntryModel',
+};
+
+function ChecklistSection({ draft, set, derived }: TradeFormProps) {
+  return (
+    <Section
+      title="Setup checklist"
+      aside={<GradeBadge grade={derived.rating} className="h-7 min-w-10 text-sm" />}
+    >
+      <div className="flex flex-col gap-2.5">
+        {(Object.keys(CHECKS) as CheckKey[]).map((key) => {
+          if (key === 'check_rr' || key === 'check_killzone') {
+            return (
+              <Checkbox
+                key={key}
+                checked={derived.checks[key]}
+                disabled
+                readOnly
+                label={
+                  <>
+                    {CHECKS[key]} <span className="text-xs text-muted">· auto</span>
+                  </>
+                }
+              />
+            );
+          }
+          const field = MANUAL[key];
+          return (
+            <Checkbox
+              key={key}
+              checked={draft[field] as boolean}
+              onChange={(e) => set({ [field]: e.target.checked } as Partial<TradeDraft>)}
+              label={CHECKS[key]}
+            />
+          );
+        })}
+      </div>
+      {derived.missed.length > 0 && (
+        <p className="text-xs text-muted">Missed: {derived.missed.join(', ')}</p>
+      )}
+    </Section>
+  );
+}
+
+function JournalSection({
+  draft,
+  set,
+  isBacktest,
+  phase,
+}: TradeFormProps & { phase: 'pre' | 'post' }) {
+  const isPre = phase === 'pre';
+  return (
+    <Section title={isPre ? 'Pre-trade journal' : 'Post-trade journal'}>
+      <Textarea
+        aria-label={isPre ? 'Pre-trade journal' : 'Post-trade journal'}
+        placeholder={isPre ? 'What you see and why you are taking it.' : 'How it played out.'}
+        value={isPre ? draft.preJournal : draft.postJournal}
+        onChange={(e) =>
+          set(isPre ? { preJournal: e.target.value } : { postJournal: e.target.value })
+        }
+        className="min-h-24"
+      />
+      {!isBacktest && (
+        <TagPicker
+          kind="emotion"
+          label={isPre ? 'Pre-trade emotions' : 'Post-trade emotions'}
+          selected={isPre ? draft.preEmotionIds : draft.postEmotionIds}
+          onChange={(ids) => set(isPre ? { preEmotionIds: ids } : { postEmotionIds: ids })}
+        />
+      )}
+    </Section>
+  );
+}
+
+function OutcomeSection({ draft, set, derived }: TradeFormProps) {
+  return (
+    <Section title="Result">
+      <div role="group" aria-label="Result" className="flex flex-wrap gap-1.5">
+        {(Object.keys(RESULTS) as Result[]).map((r) => (
+          <Chip
+            key={r}
+            tone={RESULT_TONE[r]}
+            selected={draft.result === r}
+            onClick={() => set({ result: draft.result === r ? null : r })}
+          >
+            {RESULTS[r]}
+          </Chip>
+        ))}
+      </div>
+      {draft.result === 'cancelled' ? (
+        <p className="text-xs text-muted">
+          No fill. The plan, screenshots and journals stay; it counts in the cancelled tally, never
+          in win rate.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <Field label="Exit price">
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="decimal"
+                className="num"
+                value={draft.exitPrice}
+                onChange={(e) => set({ exitPrice: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field
+            label="R"
+            hint={
+              derived.rComputed != null && draft.rOverride === '' ? (
+                <span className={rTone(derived.rComputed)}>
+                  {formatSigned(derived.rComputed, 2, 'R')} computed
+                </span>
+              ) : undefined
+            }
+          >
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="decimal"
+                className="num"
+                placeholder={derived.rComputed != null ? String(derived.rComputed) : ''}
+                value={draft.rOverride}
+                onChange={(e) => set({ rOverride: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field
+            label="P&L ($)"
+            hint={
+              derived.pnlEstimate != null && draft.pnl === '' ? (
+                <button
+                  type="button"
+                  className="text-accent hover:underline"
+                  onClick={() => set({ pnl: String(derived.pnlEstimate) })}
+                >
+                  Use estimate {formatMoney(derived.pnlEstimate)}
+                </button>
+              ) : undefined
+            }
+          >
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="decimal"
+                className="num"
+                value={draft.pnl}
+                onChange={(e) => set({ pnl: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field label="Fees ($)">
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="decimal"
+                className="num"
+                value={draft.fees}
+                onChange={(e) => set({ fees: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field label="Swap ($)">
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="decimal"
+                className="num"
+                value={draft.swap}
+                onChange={(e) => set({ swap: e.target.value })}
+              />
+            )}
+          </Field>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function ReviewSection({ draft, set }: TradeFormProps) {
+  return (
+    <Section title="Review">
+      <Field label="Mistakes">
+        {() => (
+          <TagPicker
+            kind="mistake"
+            label="Mistakes"
+            tone="loss"
+            selected={draft.mistakeIds}
+            onChange={(ids) => set({ mistakeIds: ids })}
+          />
+        )}
+      </Field>
+      <Checkbox
+        label="I followed my trade plan"
+        checked={draft.followedPlan === true}
+        onChange={(e) => set({ followedPlan: e.target.checked })}
+      />
+      <Field label="Trade management" hint="e.g. SL to BE after 1R, set and forget.">
+        {(id) => (
+          <Textarea
+            id={id}
+            value={draft.tradeManagement}
+            onChange={(e) => set({ tradeManagement: e.target.value })}
+            className="min-h-16"
+          />
+        )}
+      </Field>
+      <Field label="Notes">
+        {(id) => (
+          <Textarea id={id} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+        )}
+      </Field>
+    </Section>
+  );
+}

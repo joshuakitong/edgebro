@@ -1,0 +1,40 @@
+# 17 — AI review
+
+Phase 8 — AI review · Branch `feat/ai-review` · Status: **done (needs `ANTHROPIC_API_KEY` to run)**
+
+## Goal
+
+On-demand review of a period of journaled trades for repeated mistakes and blind spots. Phase 8
+was marked "optional, scoped later"; this is a deliberately small version: on demand only, no
+schedule, no chat.
+
+## Acceptance criteria
+
+1. `/review`: live/backtest, account (or all), from/to with 7/30/90-day shortcuts, Run review.
+2. `POST /api/review` runs as the signed-in user (their Supabase token, so RLS and the email
+   allowlist apply exactly as in the app), needs at least 3 trades, sends at most the latest
+   150, and saves the result in `ai_reviews`.
+3. The review has: a summary, "Focus next" (one thing), repeated mistakes and blind spots (each
+   with evidence citing trade dates and a concrete rule to try), and strengths.
+4. Past reviews are listed and reopen instantly without calling the API again.
+5. Clear errors: key missing (503), session expired (401), too few trades, Claude declined, rate
+   limited.
+
+## Decisions
+
+- **Model `claude-opus-5-5`** (Anthropic's default), `effort: high`, structured output via a JSON
+  schema (`output_config.format`), so the page renders sections without a markdown parser and a
+  malformed answer is rejected rather than shown.
+- **Refusal fallback on** (`server-side-fallback-2026-07-01`, `fallbacks: "default"`): if the
+  model declines, the API retries on a fallback model in the same call. Remove those two lines in
+  `api/review.ts` to turn it off.
+- **Prompt input** is a compact block per trade: NY time, result/R, rating, missed checks, tags,
+  emotions, followed-plan and clipped journals and check-ins. The instruction only allows patterns
+  that appear at least twice, with the trades cited, and never gives trade calls.
+- **No secret key needed**: the function uses the anon key plus the user's own token; only
+  `ANTHROPIC_API_KEY` is a server secret. `vercel.json` gives the function up to 300 s.
+
+## Tests
+
+Prompt building (fields, clipping, latest-150 cap), schema validation, endpoint guards (no key,
+no session, bad body). Compiled with `tsc` and run under bare Node ESM to check imports resolve.

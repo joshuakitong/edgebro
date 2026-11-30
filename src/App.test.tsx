@@ -20,11 +20,22 @@ vi.mock('./auth/AuthProvider', () => ({
   ),
 }));
 
+vi.mock('./data/tradingDays', () => ({
+  useTradingDays: () => ({ data: [], isPending: false, isError: false }),
+  useLatestEntryAccountId: () => ({ data: null }),
+  useOpenDay: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+}));
+
+vi.mock('./data/accounts', () => ({
+  useAccounts: () => ({ data: [], isSuccess: true }),
+}));
+
 describe('App', () => {
-  it('renders the signed-in shell with email and sign-out', () => {
+  it('renders the signed-in home with email and sign-out', () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'EdgeBro' })).toBeInTheDocument();
-    expect(screen.getByText('Signed in as joshuakitong@gmail.com')).toBeInTheDocument();
+    expect(screen.getByText('EdgeBro')).toBeInTheDocument();
+    expect(screen.getByText('joshuakitong@gmail.com')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(screen.getByText('Nothing journaled yet')).toBeInTheDocument();
   });
 });

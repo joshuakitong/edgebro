@@ -16,6 +16,7 @@ current setup state: [docs/CONTEXT.md](docs/CONTEXT.md) — read both at the sta
 | `npm run typecheck`    | `tsc -b --noEmit`                         |
 | `npm run test`         | Run the Vitest suite once                 |
 | `npm run test:watch`   | Vitest in watch mode                      |
+| `npm run test:e2e`     | Playwright smoke tests (needs a build)    |
 | `npm run format`       | Prettier, write                           |
 | `npm run format:check` | Prettier, check only (used in CI)         |
 
@@ -59,11 +60,25 @@ Ask before changing the data model outside the current feature's scope.
 
 0. Foundation — scaffold, Supabase projects, Google OAuth allowlist, Vercel, CI. _(done)_
 1. Core journal — UI foundation, accounts, trading days, trades, check-ins, derived values,
-   ratings. _(next)_
-2. Screenshots — HTF/MTF/LTF/outcome image slots, paste/drag upload, WebP compression.
-3. Trade list and calendar — filters, sort, month view.
-4. FTMO CSV import — MetriX export, auto-match to journaled trades.
-5. MT5 auto-sync — read-only EA posting to a Vercel ingest endpoint.
-6. Reports — MetriX-style and process stats, live vs. backtest.
-7. Keep journal import — parser plus a review screen.
-8. AI review — optional, scoped later.
+   ratings. _(built)_
+2. Screenshots — HTF/MTF/LTF/outcome image slots, paste/drag upload, WebP compression. _(built)_
+3. Trade list and calendar — filters, sort, month view. _(built)_
+4. FTMO CSV import — MetriX export, auto-match to journaled trades. _(built)_
+5. MT5 auto-sync — read-only EA posting to a Vercel ingest endpoint. _(built)_
+6. Reports — MetriX-style and process stats, live vs. backtest. _(built)_
+7. Keep journal import — parser plus a review screen. _(built)_
+8. AI review — small on-demand version. _(built)_
+
+"Built" means merged to `develop` and awaiting the user's end-to-end test; see
+`docs/CONTEXT.md` → Done so far for what's still on their side.
+
+## Code map
+
+- `src/domain/` — pure, tested logic: trade maths and rating, time zones, stats, reports,
+  import parsing and matching, Keep parsing. No React, no Supabase.
+- `src/data/` — react-query hooks over supabase-js; `src/data/types.ts` mirrors the tables.
+- `src/features/<area>/` — pages and their components; `src/ui/` — shared components.
+- `api/` — Vercel functions (`mt5/ingest`, `review`); `src/server/` — their pure helpers.
+- `supabase/migrations/` — SQL, applied in filename order; `supabase/migrations.test.ts` runs
+  them all on PGlite with RLS checks.
+- `mt5/` — the read-only Expert Advisor.

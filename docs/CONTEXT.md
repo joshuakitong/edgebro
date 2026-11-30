@@ -16,8 +16,46 @@ HTF/MTF/LTF chart slots, review/reflection, mistakes, and entry/exit emotions on
 - **Phase 0 is done** (2026-11-30). Scaffold (feature 01) and auth (feature 02) are merged to
   `main`. Sign-in, sign-out and rejection of other Google accounts are verified on production
   (`https://edgebro.vercel.app`).
-- **Migration `is_authorized_user()`** is applied to `edgebro-prod`. Every RLS policy from Phase 1
+- **Migration `is_authorized_user()`** is applied to both projects. Every RLS policy from Phase 1
   on calls it together with `user_id = auth.uid()`.
+- **Phases 1–8 are built** (2026-11-30, features 03–17 plus route splitting) on the `develop`
+  branch, in one autonomous run the user asked for; they test everything once at the end. Each
+  feature has its own spec in `docs/features/` and its own PR into `develop`. One PR
+  `develop` → `main` carries the lot.
+- **Not yet done on the user's side:** apply migrations `20261130100000` … `20261130180000` to
+  `edgebro-dev` (then `edgebro-prod` after testing), add `SUPABASE_SECRET_KEY` (MT5 sync) and
+  `ANTHROPIC_API_KEY` (AI review) to Vercel, compile the EA in MetaEditor. See "Applying
+  migrations" below.
+
+## Applying migrations
+
+There's no Supabase CLI login on the build machine, so migrations are checked in CI against
+PGlite (a real Postgres in WebAssembly with a stub of Supabase's `auth` and `storage` schemas,
+`supabase/test/`), including RLS, then applied by hand:
+
+- **Supabase CLI (recommended):** `npx supabase login`, then
+  `npx supabase link --project-ref <ref>` and `npx supabase db push`. It applies every file in
+  `supabase/migrations/` in order and records them. The first one (`is_authorized_user`) is
+  `create or replace`, so re-applying it is harmless.
+- **SQL editor:** paste each file in filename order.
+
+Dev first; prod only after testing, per the workflow rules.
+
+## Build decisions worth knowing
+
+- **`is_backtest` lives on `trading_days`**, not only on trades: a backtest of a date never
+  shares a row or biases with the live day. Trades inherit it.
+- **Stored derived values:** `rating`, the five checks and `r_multiple` are written on save (all
+  from `src/domain/trade.ts`) so lists and reports can query them. RR and distances aren't stored.
+- **R uses the initial SL** (before any check-in moved it), from `trade_adjustments`.
+- **Win rate** = wins ÷ (wins + losses + BE). Cancelled and open trades never count.
+- **Killzone and POI type are stored as label text**, so renaming a preset doesn't rewrite history.
+- **Server code** (`api/`, `src/server/`, `src/domain/import`, `src/domain/stats|reports`) uses
+  `.js` import specifiers so it runs under plain Node ESM on Vercel.
+- **MetriX CSV**: semicolon-separated, `Ticket;Open;Type;Volume;Symbol;Price;SL;TP;Close;Price;…`
+  (confirmed on a real export); its time zone isn't documented, so the import asks.
+- **AI review** uses Claude Opus 5.5 at high effort with JSON-schema output and the server-side
+  refusal fallback; it runs as the signed-in user, so no secret Supabase key is involved.
 - **Supabase:** two projects, `edgebro-dev` and `edgebro-prod` (Singapore). Google provider
   enabled in both, sharing one Google "Web application" OAuth client whose redirect URIs are
   both Supabase callback URLs.

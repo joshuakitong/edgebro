@@ -1,0 +1,380 @@
+// @vitest-environment node
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { PGlite, Transaction } from '@electric-sql/pglite';
+import { asUser, freshDb, OWNER, STRANGER } from './test/db.ts';
+
+let db: PGlite;
+
+beforeAll(async () => {
+  db = await freshDb();
+}, 60_000);
+
+describe('migrations', () => {
+  it('apply cleanly from zero', async () => {
+    const { rows } = await db.query<{ n: number }>(
+      "select count(*)::int as n from information_schema.tables where table_schema = 'public'",
+    );
+    expect(rows[0].n).toBeGreaterThan(0);
+  });
+
+  it('is_authorized_user() accepts only the allowlisted email', async () => {
+    const owner = await asUser(db, OWNER, (tx) =>
+      tx.query<{ ok: boolean }>('select public.is_authorized_user() as ok'),
+    );
+    const stranger = await asUser(db, STRANGER, (tx) =>
+      tx.query<{ ok: boolean }>('select public.is_authorized_user() as ok'),
+    );
+    expect(owner.rows[0].ok).toBe(true);
+    expect(stranger.rows[0].ok).toBe(false);
+  });
+});
+
+describe('tags', () => {
+  it('seeds the presets once and never again', async () => {
+    const count = () =>
+      asUser(db, OWNER, async (tx) => {
+        await tx.query('select public.ensure_default_tags()');
+        return (await tx.query<{ n: number }>('select count(*)::int as n from public.tags')).rows[0]
+          .n;
+      });
+    const first = await count();
+    expect(first).toBe(36);
+    await asUser(db, OWNER, (tx) =>
+      tx.query("update public.tags set archived = true where label = 'Bored'"),
+    );
+    expect(await count()).toBe(36);
+  });
+
+  it('does not seed for a stranger', async () => {
+    const { rows } = await asUser(db, STRANGER, async (tx) => {
+      await tx.query('select public.ensure_default_tags()');
+      return tx.query('select * from public.tags');
+    });
+    expect(rows).toHaveLength(0);
+  });
+
+  it('rejects a duplicate label within a kind regardless of case', async () => {
+    await expect(
+      asUser(db, OWNER, (tx) =>
+        tx.query("insert into public.tags (kind, label) values ('emotion', 'calm')"),
+      ),
+    ).rejects.toThrow(/duplicate key/);
+  });
+});
+
+describe('trading_days', () => {
+  it('allows one live and one backtest day per account and date', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('Days', 'personal') returning id",
+      );
+      const account = acc.rows[0].id;
+      const insert = (backtest: boolean) =>
+        tx.query(
+          'insert into public.trading_days (account_id, date, is_backtest) values ($1, $2, $3) on conflict (account_id, date, is_backtest) do nothing returning id',
+          [account, '2026-11-12', backtest],
+        );
+      expect((await insert(false)).rows).toHaveLength(1);
+      expect((await insert(true)).rows).toHaveLength(1);
+      expect((await insert(false)).rows).toHaveLength(0);
+    });
+  });
+
+  it('defaults the bias timeframes to 4h / 1h / 15m', async () => {
+    const { rows } = await asUser(db, OWNER, (tx) =>
+      tx.query<{ htf_tf: string; mtf_tf: string; ltf_tf: string }>(
+        'select htf_tf, mtf_tf, ltf_tf from public.trading_days limit 1',
+      ),
+    );
+    expect(rows[0]).toEqual({ htf_tf: '4h', mtf_tf: '1h', ltf_tf: '15m' });
+  });
+
+  it('deletes days with their account', async () => {
+    const { rows } = await asUser(db, OWNER, async (tx) => {
+      await tx.query("delete from public.accounts where name = 'Days'");
+      return tx.query('select * from public.trading_days');
+    });
+    expect(rows).toHaveLength(0);
+  });
+});
+
+describe('trades', () => {
+  async function setup(tx: Transaction) {
+    await tx.query('select public.ensure_default_tags()');
+    const acc = await tx.query<{ id: string }>(
+      "insert into public.accounts (name, type) values ('Trades', 'ftmo_phase1') returning id",
+    );
+    const day = await tx.query<{ id: string }>(
+      "insert into public.trading_days (account_id, date) values ($1, '2026-11-12') returning id",
+      [acc.rows[0].id],
+    );
+    const trade = await tx.query<{ id: string }>(
+      "insert into public.trades (trading_day_id, order_type, direction, entry, sl, tp) values ($1, 'sell_limit', 'sell', 4000, 4010, 3980) returning id",
+      [day.rows[0].id],
+    );
+    const tag = async (kind: string, label: string) =>
+      (
+        await tx.query<{ id: string }>(
+          'select id from public.tags where kind = $1 and label = $2',
+          [kind, label],
+        )
+      ).rows[0].id;
+    return { trade: trade.rows[0].id, day: day.rows[0].id, tag };
+  }
+
+  it('replaces tag links and pre/post emotions atomically', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const { trade, tag } = await setup(tx);
+      const sweep = await tag('confluence', 'Liquidity sweep');
+      const chased = await tag('mistake', 'Chased price');
+      const calm = await tag('emotion', 'Calm');
+      const fomo = await tag('emotion', 'FOMO');
+
+      await tx.query('select public.set_trade_links($1, $2, $3, $4)', [
+        trade,
+        [sweep, chased],
+        [calm],
+        [fomo],
+      ]);
+      await tx.query('select public.set_trade_links($1, $2, $3, $4)', [
+        trade,
+        [sweep],
+        [calm, fomo],
+        [],
+      ]);
+
+      const tags = await tx.query('select tag_id from public.trade_tags where trade_id = $1', [
+        trade,
+      ]);
+      const emotions = await tx.query<{ phase: string }>(
+        'select phase from public.journal_emotions where trade_id = $1 order by phase',
+        [trade],
+      );
+      expect(tags.rows).toEqual([{ tag_id: sweep }]);
+      expect(emotions.rows.map((r) => r.phase)).toEqual(['pre', 'pre']);
+      await tx.query("delete from public.accounts where name = 'Trades'");
+    });
+  });
+
+  it('requires a checkin_id exactly when the phase is checkin', async () => {
+    await expect(
+      asUser(db, OWNER, async (tx) => {
+        const { trade, tag } = await setup(tx);
+        await tx.query(
+          "insert into public.journal_emotions (trade_id, phase, tag_id) values ($1, 'checkin', $2)",
+          [trade, await tag('emotion', 'Calm')],
+        );
+      }),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it('removes trades and their links with the day', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const { trade, day, tag } = await setup(tx);
+      await tx.query('select public.set_trade_links($1, $2, $3, $4)', [
+        trade,
+        [await tag('mistake', 'Closed early')],
+        [],
+        [],
+      ]);
+      await tx.query('delete from public.trading_days where id = $1', [day]);
+      const left = await tx.query('select * from public.trade_tags where trade_id = $1', [trade]);
+      expect(left.rows).toHaveLength(0);
+      await tx.query("delete from public.accounts where name = 'Trades'");
+    });
+  });
+});
+
+describe('check-ins', () => {
+  async function trade(tx: Transaction) {
+    await tx.query('select public.ensure_default_tags()');
+    const acc = await tx.query<{ id: string }>(
+      "insert into public.accounts (name, type) values ('Checkins', 'ftmo_phase1') returning id",
+    );
+    const day = await tx.query<{ id: string }>(
+      "insert into public.trading_days (account_id, date) values ($1, '2026-11-13') returning id",
+      [acc.rows[0].id],
+    );
+    return (
+      await tx.query<{ id: string }>(
+        "insert into public.trades (trading_day_id, order_type, direction, entry, sl, tp) values ($1, 'buy_limit', 'buy', 4000, 3990, 4020) returning id",
+        [day.rows[0].id],
+      )
+    ).rows[0].id;
+  }
+
+  const levels = (tx: Transaction, id: string) =>
+    tx
+      .query<{ entry: string; sl: string; tp: string }>(
+        'select entry::float8::text as entry, sl::float8::text as sl, tp::float8::text as tp from public.trades where id = $1',
+        [id],
+      )
+      .then((r) => r.rows[0]);
+
+  it('applies moved levels once and logs each change', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const id = await trade(tx);
+      const calm = (
+        await tx.query<{ id: string }>("select id from public.tags where label = 'Calm'")
+      ).rows[0].id;
+      const checkin = (
+        await tx.query<{ id: string }>(
+          'select public.save_checkin($1, null, now(), $2, $3, null, 4000, null) as id',
+          [id, 'SL to BE after 1R', [calm]],
+        )
+      ).rows[0].id;
+
+      expect(await levels(tx, id)).toEqual({ entry: '4000', sl: '4000', tp: '4020' });
+      const adj = await tx.query<{ field: string; old_value: string; new_value: string }>(
+        'select field, old_value::float8::text as old_value, new_value::float8::text as new_value from public.trade_adjustments where trade_id = $1',
+        [id],
+      );
+      expect(adj.rows).toEqual([{ field: 'sl', old_value: '3990', new_value: '4000' }]);
+
+      await tx.query(
+        "select public.save_checkin($1, $2, now(), 'edited', '{}', null, 3000, null)",
+        [id, checkin],
+      );
+      expect((await levels(tx, id)).sl).toBe('4000');
+      const emotions = await tx.query(
+        'select * from public.journal_emotions where checkin_id = $1',
+        [checkin],
+      );
+      expect(emotions.rows).toHaveLength(0);
+
+      await tx.query("delete from public.accounts where name = 'Checkins'");
+    });
+  });
+
+  it('restores levels when the check-in that moved them is deleted', async () => {
+    await asUser(db, OWNER, async (tx) => {
+      const id = await trade(tx);
+      const checkin = (
+        await tx.query<{ id: string }>(
+          "select public.save_checkin($1, null, now(), 'trail', '{}', null, 3995, 4030) as id",
+          [id],
+        )
+      ).rows[0].id;
+      await tx.query('select public.delete_checkin($1)', [checkin]);
+      expect(await levels(tx, id)).toEqual({ entry: '4000', sl: '3990', tp: '4020' });
+      const adj = await tx.query('select * from public.trade_adjustments where trade_id = $1', [
+        id,
+      ]);
+      expect(adj.rows).toHaveLength(0);
+      await tx.query("delete from public.accounts where name = 'Checkins'");
+    });
+  });
+});
+
+describe('screenshots', () => {
+  it('creates a private bucket', async () => {
+    const { rows } = await db.query<{ public: boolean }>(
+      "select public from storage.buckets where id = 'screenshots'",
+    );
+    expect(rows).toEqual([{ public: false }]);
+  });
+
+  it('lets the owner write only inside their own folder', async () => {
+    await asUser(db, OWNER, (tx) =>
+      tx.query(
+        "insert into storage.objects (bucket_id, name, owner) values ('screenshots', $1, $2)",
+        [`${OWNER.id}/trade/htf.webp`, OWNER.id],
+      ),
+    );
+    await expect(
+      asUser(db, OWNER, (tx) =>
+        tx.query("insert into storage.objects (bucket_id, name) values ('screenshots', $1)", [
+          `${STRANGER.id}/trade/htf.webp`,
+        ]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    const seen = await asUser(db, STRANGER, (tx) => tx.query('select * from storage.objects'));
+    expect(seen.rows).toHaveLength(0);
+  });
+
+  it('keeps one image per slot and rejects paths outside the owner folder', async () => {
+    const trade = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('Shots', 'personal') returning id",
+      );
+      const day = await tx.query<{ id: string }>(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-14') returning id",
+        [acc.rows[0].id],
+      );
+      return (
+        await tx.query<{ id: string }>(
+          "insert into public.trades (trading_day_id, order_type, direction) values ($1, 'market', 'buy') returning id",
+          [day.rows[0].id],
+        )
+      ).rows[0].id;
+    });
+    const put = (tx: Transaction, path: string) =>
+      tx.query(
+        "insert into public.screenshots (trade_id, slot, storage_path) values ($1, 'htf', $2) on conflict (trade_id, slot) do update set storage_path = excluded.storage_path",
+        [trade, path],
+      );
+
+    const rows = await asUser(db, OWNER, async (tx) => {
+      await put(tx, `${OWNER.id}/${trade}/htf-1.webp`);
+      await put(tx, `${OWNER.id}/${trade}/htf-2.webp`);
+      return tx.query('select storage_path from public.screenshots where trade_id = $1', [trade]);
+    });
+    expect(rows.rows).toEqual([{ storage_path: `${OWNER.id}/${trade}/htf-2.webp` }]);
+    await expect(
+      asUser(db, OWNER, (tx) => put(tx, `${STRANGER.id}/${trade}/htf.webp`)),
+    ).rejects.toThrow(/row-level security/);
+  });
+});
+
+describe('broker_deals', () => {
+  it('keeps one row per account and position, so re-imports upsert', async () => {
+    const count = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('Deals', 'ftmo_phase1') returning id",
+      );
+      const insert = () =>
+        tx.query(
+          "insert into public.broker_deals (account_id, position_id, symbol, side, profit, source) values ($1, '51234567', 'XAUUSD', 'sell', $2, 'csv') on conflict (account_id, position_id) do update set profit = excluded.profit",
+          [acc.rows[0].id, 2000],
+        );
+      await insert();
+      await insert();
+      return (await tx.query<{ n: number }>('select count(*)::int as n from public.broker_deals'))
+        .rows[0].n;
+    });
+    expect(count).toBe(1);
+  });
+});
+
+describe('accounts RLS', () => {
+  it('lets the owner insert and read their own accounts', async () => {
+    await asUser(db, OWNER, (tx) =>
+      tx.query("insert into public.accounts (name, type) values ('FTMO 100k', 'ftmo_phase1')"),
+    );
+    const { rows } = await asUser(db, OWNER, (tx) =>
+      tx.query<{ name: string; user_id: string }>(
+        "select name, user_id from public.accounts where name = 'FTMO 100k'",
+      ),
+    );
+    expect(rows).toEqual([{ name: 'FTMO 100k', user_id: OWNER.id }]);
+  });
+
+  it('hides the owner rows from anyone else and blocks their writes', async () => {
+    const { rows } = await asUser(db, STRANGER, (tx) => tx.query('select * from public.accounts'));
+    expect(rows).toHaveLength(0);
+
+    await expect(
+      asUser(db, STRANGER, (tx) =>
+        tx.query("insert into public.accounts (name, type) values ('x', 'personal')"),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it('rejects an unknown account type', async () => {
+    await expect(
+      asUser(db, OWNER, (tx) =>
+        tx.query("insert into public.accounts (name, type) values ('x', 'crypto')"),
+      ),
+    ).rejects.toThrow(/check constraint/);
+  });
+});
