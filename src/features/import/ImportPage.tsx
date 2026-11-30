@@ -21,7 +21,7 @@ import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../ui/state
 const PLAN_LABEL: Record<Plan['kind'], string> = {
   matched: 'Matches a journaled trade',
   linked: 'Already linked, update',
-  create: 'New draft trade',
+  create: 'New trade',
   skip: 'Skipped',
 };
 
@@ -80,8 +80,8 @@ export function ImportPage() {
       <p className="mb-6 max-w-2xl text-muted">
         Upload your FTMO MetriX trading journal (MetriX → Trading Journal → Export → CSV). Each deal
         is matched to a journaled trade on the same account, symbol and direction opened within 5
-        minutes. Anything unmatched becomes a draft. Importing the same file again never creates
-        duplicates.
+        minutes. Anything unmatched becomes a new trade marked Imported. Importing the same file
+        again never creates duplicates.
       </p>
 
       <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
@@ -230,7 +230,7 @@ function PreviewTable({
         <span>{parsed.rows.length} rows</span>
         <span className="text-profit">{counts.matched} matched</span>
         <span className="text-accent">{counts.linked} already linked</span>
-        <span className="text-warn">{counts.create} new drafts</span>
+        <span className="text-warn">{counts.create} new trades</span>
         {counts.errors + counts.skip > 0 && (
           <span className="text-loss">{counts.errors + counts.skip} unreadable</span>
         )}
@@ -321,7 +321,7 @@ function SummaryCard({ summary }: { summary: ImportSummary }) {
       <p className="font-semibold">Import finished</p>
       <p className="text-muted">
         {summary.rows} deals · {summary.matched} matched · {summary.updated} updated ·{' '}
-        {summary.created} new drafts · {summary.skipped} skipped
+        {summary.created} new trades · {summary.skipped} skipped
       </p>
       {summary.errors.length > 0 && (
         <ul className="text-xs text-loss">
@@ -333,8 +333,8 @@ function SummaryCard({ summary }: { summary: ImportSummary }) {
         </ul>
       )}
       {summary.created > 0 && (
-        <Link to="/trades?draft=1" className="text-sm text-accent hover:underline">
-          Review the new drafts →
+        <Link to="/trades?imported=1" className="text-sm text-accent hover:underline">
+          See the imported trades →
         </Link>
       )}
     </Card>
@@ -365,7 +365,7 @@ function History() {
             {r.source === 'csv' ? (r.file_name ?? 'CSV') : 'MT5 sync'}
           </span>
           <span className="ml-auto text-xs text-muted">
-            {r.rows} deals · {r.matched} matched · {r.created} drafts
+            {r.rows} deals · {r.matched} matched · {r.created} new
             {r.skipped > 0 && <span className="text-loss"> · {r.skipped} skipped</span>}
           </span>
         </div>

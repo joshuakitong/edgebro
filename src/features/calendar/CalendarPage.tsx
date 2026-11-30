@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAccounts } from '../../data/accounts';
+import { useScope } from '../../lib/scope';
 import { useCalendarDays } from '../../data/tradingDays';
 import { summarize } from '../../domain/stats';
 import { todayPH } from '../../domain/time';
@@ -36,9 +37,10 @@ export function CalendarPage() {
   const [params, setParams] = useSearchParams();
   const today = todayPH();
   const { year, month } = parseMonth(params.get('month'), today);
-  const mode = params.get('mode') === 'backtest' ? 'backtest' : 'live';
+  const [scope, setScope] = useScope();
+  const mode = scope.mode;
   const metric = params.get('metric') === 'usd' ? 'usd' : 'r';
-  const account = params.get('account');
+  const account = scope.account;
   const weeks = useMemo(() => monthGrid(year, month), [year, month]);
   const range = { from: weeks[0][0].date, to: weeks.at(-1)!.at(-1)!.date };
   const days = useCalendarDays(range, mode === 'backtest', account);
@@ -83,7 +85,7 @@ export function CalendarPage() {
           <Segmented
             label="Live or backtest"
             value={mode}
-            onChange={(v) => update({ mode: v === 'live' ? null : v })}
+            onChange={(v) => setScope({ mode: v })}
             options={[
               { value: 'live', label: 'Live' },
               { value: 'backtest', label: 'Backtest' },
@@ -110,7 +112,7 @@ export function CalendarPage() {
             aria-label="Account"
             className="h-8 w-auto"
             value={account ?? ''}
-            onChange={(e) => update({ account: e.target.value || null })}
+            onChange={(e) => setScope({ account: e.target.value || null })}
           >
             <option value="">All accounts</option>
             {(accounts.data ?? []).map((a) => (
@@ -137,22 +139,17 @@ export function CalendarPage() {
         <ErrorState error={days.error} onRetry={() => void days.refetch()} />
       ) : (
         <div className="flex flex-col gap-6">
-          <Card flush className="overflow-hidden">
-            <div className="grid grid-cols-7 border-b border-border text-xs text-muted lg:grid-cols-[repeat(7,minmax(0,1fr))_7rem]">
-              {WEEKDAYS.map((d) => (
-                <div key={d} className="px-2 py-2 text-center sm:text-left">
-                  {d}
-                </div>
-              ))}
-              <div className="hidden px-2 py-2 text-right lg:block">Week</div>
-            </div>
-            {weeks.map((week) => {
-              const total = weekTotal(week, aggs);
-              return (
-                <div
-                  key={week[0].date}
-                  className="grid grid-cols-7 gap-1 p-1 lg:grid-cols-[repeat(7,minmax(0,1fr))_7rem]"
-                >
+          <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_7rem]">
+            <Card flush className="overflow-hidden">
+              <div className="grid grid-cols-7 border-b border-border text-xs text-muted">
+                {WEEKDAYS.map((d) => (
+                  <div key={d} className="px-2 py-2 text-center sm:text-left">
+                    {d}
+                  </div>
+                ))}
+              </div>
+              {weeks.map((week) => (
+                <div key={week[0].date} className="grid grid-cols-7 gap-1 p-1">
                   {week.map((cell) => (
                     <DayCellView
                       key={cell.date}
@@ -162,23 +159,37 @@ export function CalendarPage() {
                       today={cell.date === today}
                       agg={aggs.get(cell.date)}
                       metric={metric}
-                      mode={mode}
                     />
                   ))}
-                  <div className="hidden flex-col items-end justify-center px-2 text-right lg:flex">
-                    {total.count > 0 && (
-                      <>
-                        <Value metric={metric} r={total.r} pnl={total.pnl} />
-                        <span className="text-xs text-muted">
-                          {total.count} trade{total.count === 1 ? '' : 's'}
-                        </span>
-                      </>
-                    )}
-                  </div>
                 </div>
-              );
-            })}
-          </Card>
+              ))}
+            </Card>
+            {/* Weekly totals: a separate table beside the month, its rows lined up with the weeks. */}
+            <Card flush className="hidden overflow-hidden lg:block">
+              <div className="border-b border-border px-2 py-2 text-right text-xs text-muted">
+                Week
+              </div>
+              {weeks.map((week) => {
+                const total = weekTotal(week, aggs);
+                return (
+                  <div key={week[0].date} className="p-1">
+                    <div className="flex min-h-24 flex-col items-end justify-center rounded-md border border-text/10 p-2 text-right">
+                      {total.count > 0 ? (
+                        <>
+                          <Value metric={metric} r={total.r} pnl={total.pnl} />
+                          <span className="text-xs text-muted">
+                            {total.count} trade{total.count === 1 ? '' : 's'}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted">-</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </Card>
+          </div>
           <SummaryStrip s={monthSummary} />
         </div>
       )}
@@ -203,7 +214,6 @@ function DayCellView({
   today,
   agg,
   metric,
-  mode,
 }: {
   date: string;
   inMonth: boolean;
@@ -211,12 +221,11 @@ function DayCellView({
   today: boolean;
   agg: DayAgg | undefined;
   metric: 'r' | 'usd';
-  mode: 'live' | 'backtest';
 }) {
   const day = Number(date.slice(8));
   const className = cn(
     'flex aspect-square min-w-0 flex-col justify-between rounded-md border p-1.5 sm:aspect-auto sm:min-h-24 sm:p-2',
-    agg ? TONE[agg.tone] : 'border-transparent',
+    agg ? TONE[agg.tone] : 'border-text/10',
     !inMonth && 'opacity-35',
     weekend && !agg && 'opacity-50',
   );
@@ -244,10 +253,7 @@ function DayCellView({
   );
 
   if (!agg) return <div className={className}>{content}</div>;
-  const to =
-    agg.dayIds.length === 1
-      ? `/days/${agg.dayIds[0]}`
-      : `/trades?from=${date}&to=${date}${mode === 'backtest' ? '&mode=backtest' : ''}`;
+  const to = agg.dayIds.length === 1 ? `/days/${agg.dayIds[0]}` : `/trades?from=${date}&to=${date}`;
   return (
     <Link
       to={to}

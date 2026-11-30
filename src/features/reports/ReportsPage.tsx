@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAccounts } from '../../data/accounts';
+import { useScope } from '../../lib/scope';
 import { useReportTrades, type ReportFilters } from '../../data/reports';
 import { useTags } from '../../data/tags';
 import {
@@ -45,9 +46,10 @@ export function ReportsPage() {
   const period = (params.get('period') as Period) || 'all';
   const custom = { from: params.get('from'), to: params.get('to') };
   const range = period === 'custom' ? custom : periodRange(period, today);
+  const [scope, setScope] = useScope();
   const filters: ReportFilters = {
-    mode: params.get('mode') === 'backtest' ? 'backtest' : 'live',
-    account: params.get('account'),
+    mode: scope.mode,
+    account: scope.account,
     ...range,
   };
   const trades = useReportTrades(filters);
@@ -71,7 +73,7 @@ export function ReportsPage() {
           <Segmented
             label="Live or backtest"
             value={filters.mode}
-            onChange={(v) => update({ mode: v === 'live' ? null : v })}
+            onChange={(v) => setScope({ mode: v })}
             options={[
               { value: 'live', label: 'Live' },
               { value: 'backtest', label: 'Backtest' },
@@ -84,7 +86,7 @@ export function ReportsPage() {
           aria-label="Account"
           className="h-8 w-auto"
           value={filters.account ?? ''}
-          onChange={(e) => update({ account: e.target.value || null })}
+          onChange={(e) => setScope({ account: e.target.value || null })}
         >
           <option value="">All accounts</option>
           {(accounts.data ?? []).map((a) => (

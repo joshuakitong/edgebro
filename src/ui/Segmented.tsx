@@ -3,17 +3,19 @@ export function Segmented<T extends string>({
   options,
   onChange,
   label,
+  className = '',
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
   label: string;
+  className?: string;
 }) {
   return (
     <div
       role="tablist"
       aria-label={label}
-      className="inline-flex max-w-full overflow-x-auto rounded-lg border border-border bg-surface p-0.5"
+      className={`inline-flex max-w-full overflow-x-auto rounded-lg border border-border bg-surface p-0.5 ${className}`}
     >
       {options.map((o) => (
         <button

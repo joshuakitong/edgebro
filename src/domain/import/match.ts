@@ -141,7 +141,7 @@ export function inferResult(
 
 export interface FillPatch {
   mt5_position_id: string;
-  is_draft?: boolean;
+  is_imported?: boolean;
   entry?: number;
   opened_at?: string;
   lot_size?: number;
@@ -178,7 +178,7 @@ export function fillFromDeal(d: Deal, t: CandidateTrade): FillPatch {
   return patch;
 }
 
-/** A draft trade for a broker deal nobody journaled. */
+/** A new trade, marked imported, for a broker deal nobody journaled. */
 export function draftFromDeal(d: Deal) {
   const result = inferResult(d, d.openPrice, d.sl, d.tp);
   return {
@@ -204,7 +204,7 @@ export function draftFromDeal(d: Deal) {
           : null,
       check_rr: (riskReward(d.openPrice, d.sl, d.tp) ?? 0) >= 2,
       mt5_position_id: d.positionId,
-      is_draft: true,
+      is_imported: true,
     },
   };
 }
