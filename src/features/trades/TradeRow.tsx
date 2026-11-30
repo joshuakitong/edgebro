@@ -22,9 +22,9 @@ export function TradeRow({ trade, extra }: { trade: Trade; extra?: string }) {
         <p className="truncate num">
           {ORDER_TYPES[trade.order_type]} @ {trade.entry ?? '-'}
           {trade.lot_size != null && <span className="text-muted"> · {trade.lot_size} lot</span>}
-          {trade.is_draft && (
-            <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-xs text-accent">
-              Draft
+          {trade.is_imported && (
+            <span className="ml-2 rounded-full bg-surface-raised px-2 py-0.5 text-xs text-muted">
+              Imported
             </span>
           )}
         </p>

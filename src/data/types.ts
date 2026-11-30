@@ -109,7 +109,7 @@ export interface Trade {
   check_rr: boolean;
   followed_plan: boolean | null;
   mt5_position_id: string | null;
-  is_draft: boolean;
+  is_imported: boolean;
   created_at: string;
 }
 

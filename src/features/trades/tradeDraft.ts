@@ -361,7 +361,7 @@ export function toColumns(
   d: TradeDraft,
   day: Pick<TradingDay, 'id' | 'date'>,
   initialSl: number | null = null,
-): Omit<TradeColumns, 'mt5_position_id' | 'is_draft'> {
+): Omit<TradeColumns, 'mt5_position_id' | 'is_imported'> {
   const x = derive(d, initialSl);
   if (!x.direction) throw new Error('Trade has no direction');
   const filled = x.filled;

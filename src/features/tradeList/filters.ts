@@ -10,7 +10,7 @@ export interface TradeFilters {
   killzone: string | null;
   from: string | null;
   to: string | null;
-  drafts: boolean;
+  imported: boolean;
   sort: 'desc' | 'asc';
 }
 
@@ -22,7 +22,7 @@ export const EMPTY_FILTERS: TradeFilters = {
   killzone: null,
   from: null,
   to: null,
-  drafts: false,
+  imported: false,
   sort: 'desc',
 };
 
@@ -54,7 +54,7 @@ export function parseFilters(params: URLSearchParams): TradeFilters {
     killzone: params.get('killzone') || null,
     from: date('from'),
     to: date('to'),
-    drafts: params.get('draft') === '1',
+    imported: params.get('imported') === '1',
     sort: params.get('sort') === 'asc' ? 'asc' : 'desc',
   };
 }
@@ -68,7 +68,7 @@ export function filtersToParams(f: TradeFilters): Record<string, string> {
   if (f.killzone) out.killzone = f.killzone;
   if (f.from) out.from = f.from;
   if (f.to) out.to = f.to;
-  if (f.drafts) out.draft = '1';
+  if (f.imported) out.imported = '1';
   if (f.sort === 'asc') out.sort = 'asc';
   return out;
 }
@@ -80,7 +80,7 @@ export function activeFilterCount(f: TradeFilters): number {
     (f.ratings.length ? 1 : 0) +
     (f.killzone ? 1 : 0) +
     (f.from || f.to ? 1 : 0) +
-    (f.drafts ? 1 : 0)
+    (f.imported ? 1 : 0)
   );
 }
 

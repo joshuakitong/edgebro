@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAccounts } from '../../data/accounts';
+import { useScope } from '../../lib/scope';
 import { useAiReviews, useRunReview } from '../../data/aiReviews';
 import type { AiReview } from '../../data/types';
 import { formatDateTimePH, todayPH } from '../../domain/time';
@@ -21,8 +22,7 @@ export function ReviewPage() {
   const accounts = useAccounts();
   const reviews = useAiReviews();
   const run = useRunReview();
-  const [mode, setMode] = useState<'live' | 'backtest'>('live');
-  const [account, setAccount] = useState('');
+  const [{ mode, account }, setScope] = useScope();
   const [from, setFrom] = useState(daysAgo(today, 6));
   const [to, setTo] = useState(today);
   const [selected, setSelected] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function ReviewPage() {
   const current = list.find((r) => r.id === selected) ?? list[0] ?? null;
 
   async function start() {
-    const id = await run.mutateAsync({ from, to, mode, account: account || null });
+    const id = await run.mutateAsync({ from, to, mode, account });
     setSelected(id);
   }
 
@@ -50,7 +50,8 @@ export function ReviewPage() {
             <Segmented
               label="Live or backtest"
               value={mode}
-              onChange={setMode}
+              onChange={(v) => setScope({ mode: v })}
+              className="self-start"
               options={[
                 { value: 'live', label: 'Live' },
                 { value: 'backtest', label: 'Backtest' },
@@ -58,7 +59,11 @@ export function ReviewPage() {
             />
             <Field label="Account">
               {(id) => (
-                <Select id={id} value={account} onChange={(e) => setAccount(e.target.value)}>
+                <Select
+                  id={id}
+                  value={account ?? ''}
+                  onChange={(e) => setScope({ account: e.target.value || null })}
+                >
                   <option value="">All accounts</option>
                   {(accounts.data ?? []).map((a) => (
                     <option key={a.id} value={a.id}>

@@ -36,7 +36,7 @@ export function useTrade(id: string | undefined) {
 
 export interface SaveTradeInput {
   id?: string;
-  columns: Omit<TradeColumns, 'mt5_position_id' | 'is_draft'>;
+  columns: Omit<TradeColumns, 'mt5_position_id' | 'is_imported'>;
   tagIds: string[];
   pre: string[];
   post: string[];
@@ -47,14 +47,7 @@ export function useSaveTrade() {
   return useMutation({
     mutationFn: async ({ id, columns, tagIds, pre, post }: SaveTradeInput) => {
       const row = id
-        ? unwrap(
-            await supabase
-              .from('trades')
-              .update({ ...columns, is_draft: false })
-              .eq('id', id)
-              .select('id')
-              .single(),
-          )
+        ? unwrap(await supabase.from('trades').update(columns).eq('id', id).select('id').single())
         : unwrap(await supabase.from('trades').insert(columns).select('id').single());
       const tradeId = (row as unknown as { id: string }).id;
       unwrap(
@@ -123,7 +116,7 @@ export function useTradeList(f: TradeFilters) {
       if (f.from) q = q.gte('trading_day.date', f.from);
       if (f.to) q = q.lte('trading_day.date', f.to);
       if (f.killzone) q = q.eq('killzone', f.killzone);
-      if (f.drafts) q = q.eq('is_draft', true);
+      if (f.imported) q = q.eq('is_imported', true);
       if (f.ratings.length) q = q.in('rating', f.ratings);
       const results = f.results.filter((r) => r !== 'open');
       if (f.results.includes('open')) {

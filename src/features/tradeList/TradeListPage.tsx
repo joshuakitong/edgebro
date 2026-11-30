@@ -26,18 +26,27 @@ import {
   type TradeFilters,
 } from './filters';
 import { SummaryStrip } from './SummaryStrip';
+import { useScope } from '../../lib/scope';
 
 const GRADES: Grade[] = ['A+', 'A', 'B', 'C', 'F'];
 
 export function TradeListPage() {
   const [params, setParams] = useSearchParams();
-  const filters = useMemo(() => parseFilters(params), [params]);
+  const [scope, setScope] = useScope();
+  const filters = useMemo(
+    () => ({ ...parseFilters(params), mode: scope.mode, account: scope.account }),
+    [params, scope],
+  );
   const trades = useTradeList(filters);
   const [open, setOpen] = useState(false);
   const active = activeFilterCount(filters);
 
   function update(patch: Partial<TradeFilters>) {
-    setParams(filtersToParams({ ...filters, ...patch }), { replace: true });
+    const next = { ...filters, ...patch };
+    if (next.mode !== scope.mode || next.account !== scope.account)
+      setScope({ mode: next.mode, account: next.account });
+    // Mode and account live in the shared scope, not the URL.
+    setParams(filtersToParams({ ...next, mode: 'live', account: null }), { replace: true });
   }
 
   const sorted = useMemo(
@@ -197,11 +206,11 @@ function FilterBar({
         <span className="mr-1 text-xs text-muted">Rating</span>
         <Chip
           tone="warn"
-          selected={filters.drafts}
-          onClick={() => update({ drafts: !filters.drafts })}
+          selected={filters.imported}
+          onClick={() => update({ imported: !filters.imported })}
           className="order-last"
         >
-          Imported drafts only
+          Imported only
         </Chip>
         {GRADES.map((g) => (
           <Chip
