@@ -63,20 +63,33 @@ describe('tags', () => {
 });
 
 describe('trading_days', () => {
-  it('allows one live and one backtest day per account and date', async () => {
+  it('keeps one day per account and date, its mode taken from the account type', async () => {
     await asUser(db, OWNER, async (tx) => {
       const acc = await tx.query<{ id: string }>(
-        "insert into public.accounts (name, type) values ('Days', 'personal') returning id",
+        "insert into public.accounts (name, type) values ('Days', 'personal'), ('BT', 'backtest') returning id",
       );
-      const account = acc.rows[0].id;
-      const insert = (backtest: boolean) =>
-        tx.query(
-          'insert into public.trading_days (account_id, date, is_backtest) values ($1, $2, $3) on conflict (account_id, date, is_backtest) do nothing returning id',
+      const [live, bt] = acc.rows.map((r) => r.id);
+      const insert = (account: string, backtest: boolean) =>
+        tx.query<{ is_backtest: boolean }>(
+          'insert into public.trading_days (account_id, date, is_backtest) values ($1, $2, $3) on conflict (account_id, date, is_backtest) do nothing returning is_backtest',
           [account, '2026-11-12', backtest],
         );
-      expect((await insert(false)).rows).toHaveLength(1);
-      expect((await insert(true)).rows).toHaveLength(1);
-      expect((await insert(false)).rows).toHaveLength(0);
+      // A backtest flag on a live account is overridden, so it hits the existing live day.
+      expect((await insert(live, false)).rows).toEqual([{ is_backtest: false }]);
+      expect((await insert(live, true)).rows).toHaveLength(0);
+      expect((await insert(bt, false)).rows).toEqual([{ is_backtest: true }]);
+    });
+  });
+
+  it('refuses to switch an account between live and backtest once it has entries', async () => {
+    await expect(
+      asUser(db, OWNER, (tx) =>
+        tx.query("update public.accounts set type = 'backtest' where name = 'Days'"),
+      ),
+    ).rejects.toThrow(/can't switch between backtest and live/);
+    await asUser(db, OWNER, async (tx) => {
+      await tx.query("insert into public.accounts (name, type) values ('Empty', 'personal')");
+      await tx.query("update public.accounts set type = 'backtest' where name = 'Empty'");
     });
   });
 
@@ -91,7 +104,7 @@ describe('trading_days', () => {
 
   it('deletes days with their account', async () => {
     const { rows } = await asUser(db, OWNER, async (tx) => {
-      await tx.query("delete from public.accounts where name = 'Days'");
+      await tx.query("delete from public.accounts where name in ('Days', 'BT', 'Empty')");
       return tx.query('select * from public.trading_days');
     });
     expect(rows).toHaveLength(0);

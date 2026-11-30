@@ -54,6 +54,9 @@ Dev first; prod only after testing, per the workflow rules.
   and labelled "Imported" for good; editing never clears it.
 - **Live/Backtest and account** are one shared preference in localStorage (`edgebro.scope`),
   used by every page and kept across sign-out; they are not in the URL.
+- **Live/backtest follows the account type** (2026-12-01): a trading day's `is_backtest` is set
+  by a database trigger from its account (`backtest` type → backtest, any other → live), never
+  picked by hand; an account with entries can't switch between the two.
 - **Accounts follow the mode:** backtest-type accounts appear only under Backtest, every other
   type only under Live (filters, including Journal's, and the New entry dialog). The calendar week starts on Sunday.
 - **Killzone and POI type are stored as label text**, so renaming a preset doesn't rewrite history.

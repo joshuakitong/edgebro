@@ -36,15 +36,18 @@ function NewEntryForm({
   const openDay = useOpenDay();
   const navigate = useNavigate();
   const [accountId, setAccountId] = useState<string | null>(null);
-  const [backtest, setBacktest] = useState(defaultBacktest);
   const [date, setDate] = useState(todayPH());
 
   const unarchived = (accounts.data ?? []).filter((a) => !a.archived);
-  // Backtest entries go on backtest accounts, live entries on every other type.
-  const active = accountsForMode(unarchived, backtest ? 'backtest' : 'live');
+  // Start on an account of the mode the journal is showing; the user can pick any account.
+  const preferred = accountsForMode(unarchived, defaultBacktest ? 'backtest' : 'live');
   const fallback = pickDefaultAccountId(accounts.data ?? [], latest.data ?? null);
-  const pick = (id: string | null) => (id && active.some((a) => a.id === id) ? id : null);
-  const chosen = pick(accountId) ?? pick(fallback) ?? active[0]?.id ?? null;
+  const pick = (id: string | null, list = unarchived) =>
+    id && list.some((a) => a.id === id) ? id : null;
+  const chosen =
+    pick(accountId) ?? pick(fallback, preferred) ?? preferred[0]?.id ?? unarchived[0]?.id ?? null;
+  // Backtest entries go on backtest accounts and live entries on the rest: never chosen by hand.
+  const backtest = unarchived.find((a) => a.id === chosen)?.type === 'backtest';
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -72,22 +75,10 @@ function NewEntryForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <Field
-        label="Account"
-        error={
-          accounts.isSuccess && active.length === 0
-            ? `No ${backtest ? 'backtest' : 'live'} accounts yet. Add one under Accounts.`
-            : null
-        }
-      >
+      <Field label="Account">
         {(id) => (
-          <Select
-            id={id}
-            value={chosen ?? ''}
-            disabled={active.length === 0}
-            onChange={(e) => setAccountId(e.target.value)}
-          >
-            {active.map((a) => (
+          <Select id={id} value={chosen ?? ''} onChange={(e) => setAccountId(e.target.value)}>
+            {unarchived.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
@@ -98,8 +89,11 @@ function NewEntryForm({
       <Checkbox
         label="Is this a backtest trade?"
         checked={backtest}
-        onChange={(e) => setBacktest(e.target.checked)}
+        disabled
+        readOnly
+        title="Set by the account type: backtest accounts hold backtests, every other account live trades."
       />
+      <p className="-mt-2 text-xs text-muted">Follows the account type.</p>
       <Field
         label={backtest ? 'Backtest date' : 'Date'}
         hint={backtest ? 'The day the setup happened on the chart.' : 'Philippine time.'}

@@ -25,7 +25,8 @@ export function KeepImportPage() {
   const active = (accounts.data ?? []).filter((a) => !a.archived);
   const [accountId, setAccountId] = useState<string | null>(null);
   const account = accountId ?? active[0]?.id ?? null;
-  const [backtest, setBacktest] = useState(false);
+  // Backtest notes go to backtest accounts: the flag follows the chosen account's type.
+  const backtest = active.find((a) => a.id === account)?.type === 'backtest';
   const [entries, setEntries] = useState<ReviewEntry[]>([]);
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
@@ -157,11 +158,7 @@ export function KeepImportPage() {
               </Select>
             )}
           </Field>
-          <Checkbox
-            label="These are backtest notes"
-            checked={backtest}
-            onChange={(e) => setBacktest(e.target.checked)}
-          />
+          <Checkbox label="These are backtest notes" checked={backtest} disabled readOnly />
           <div className="flex flex-col gap-2 border-t border-border pt-4">
             <Input
               placeholder="Note title, e.g. Nov 12"
