@@ -332,10 +332,10 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
           onChange={(e) => set({ poiNote: e.target.value })}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted">Secondary</span>
+          <span className="text-xs text-muted">Confluences</span>
           <TagPicker
             kind="secondary_poi"
-            label="Secondary POI"
+            label="Confluences"
             selected={draft.secondaryPoiIds}
             onChange={(ids) => set({ secondaryPoiIds: ids })}
           />
@@ -347,7 +347,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
           <div className="flex flex-col gap-2">
             <TagPicker
               kind="confluence"
-              label="Confluences"
+              label="Entry model"
               selected={draft.confluenceIds}
               onChange={(ids) => set({ confluenceIds: ids })}
             />
@@ -361,7 +361,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
         )}
       </Field>
 
-      <Field label="Entries and exits" hint="Why the entry, SL and TP sit where they do.">
+      <Field label="Entry and exits" hint="Why the entry, SL and TP sit where they do.">
         {(id) => (
           <Textarea
             id={id}

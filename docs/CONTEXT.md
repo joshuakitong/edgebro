@@ -54,6 +54,8 @@ Dev first; prod only after testing, per the workflow rules.
   and labelled "Imported" for good; editing never clears it.
 - **Live/Backtest and account** are one shared preference in localStorage (`edgebro.scope`),
   used by every page and kept across sign-out; they are not in the URL.
+- **Tag kind names (2026-12-01):** the database kind `confluence` is shown as "Entry Model" and
+  `secondary_poi` as "Confluences"; only the labels changed. "High Probability POI" is gone.
 - **Live/backtest follows the account type** (2026-12-01): a trading day's `is_backtest` is set
   by a database trigger from its account (`backtest` type → backtest, any other → live), never
   picked by hand; an account with entries can't switch between the two.
