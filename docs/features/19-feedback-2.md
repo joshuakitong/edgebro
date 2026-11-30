@@ -43,3 +43,7 @@ Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_im
   from the account on every insert or account change, blocks switching an account with entries
   between backtest and live, and moves existing days on the wrong side (unless the account
   already has a day on that date on the right side; those stay as they are).
+- **Tag renames:** the `confluence` kind is labelled "Entry Model" and `secondary_poi`
+  "Confluences" (labels only; database kind names unchanged). "High Probability POI" is removed
+  (migration `20261204100000_drop_high_probability_poi.sql`: deleted if unused, archived
+  otherwise). The trade form's "Entries and exits" reads "Entry and exits".

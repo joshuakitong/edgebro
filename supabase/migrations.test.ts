@@ -38,11 +38,11 @@ describe('tags', () => {
           .n;
       });
     const first = await count();
-    expect(first).toBe(33);
+    expect(first).toBe(32);
     await asUser(db, OWNER, (tx) =>
       tx.query("update public.tags set archived = true where label = 'Bored'"),
     );
-    expect(await count()).toBe(33);
+    expect(await count()).toBe(32);
   });
 
   it('does not seed for a stranger', async () => {
@@ -479,6 +479,24 @@ describe('imported flag', () => {
     await applyMigration(old, '20261202100000_imported_flag.sql');
     const { rows } = await old.query('select is_imported from public.trades');
     expect(rows).toEqual([{ is_imported: true }]);
+    await old.close();
+  }, 60_000);
+});
+
+describe('drop High Probability POI', () => {
+  it('removes the unused preset and keeps the rest of the entry models', async () => {
+    const MIGRATION = '20261204100000_drop_high_probability_poi.sql';
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, (tx) => tx.query('select public.ensure_default_tags()'));
+    await applyMigration(old, MIGRATION);
+    const { rows } = await old.query<{ label: string }>(
+      "select label from public.tags where kind = 'confluence' order by sort",
+    );
+    expect(rows.map((r) => r.label)).toEqual([
+      'Liquidity sweep',
+      'Market shift',
+      'Equal Liquidity',
+    ]);
     await old.close();
   }, 60_000);
 });
