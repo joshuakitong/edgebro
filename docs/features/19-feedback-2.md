@@ -47,3 +47,5 @@ Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_im
   "Confluences" (labels only; database kind names unchanged). "High Probability POI" is removed
   (migration `20261204100000_drop_high_probability_poi.sql`: deleted if unused, archived
   otherwise). The trade form's "Entries and exits" reads "Entry and exits".
+- **Pre-trade card:** "Pre-trade journal" is now "Pre-trade" with three labelled parts: Notes (moved
+  from Review), Journal and Emotions.
