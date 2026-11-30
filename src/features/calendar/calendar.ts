@@ -28,10 +28,10 @@ export function shiftMonth(year: number, month: number, delta: number) {
 
 export const monthKey = (year: number, month: number) => `${year}-${pad(month)}`;
 
-/** Monday-first weeks covering the whole month. */
+/** Sunday-first weeks covering the whole month. */
 export function monthGrid(year: number, month: number): DayCell[][] {
   const first = new Date(Date.UTC(year, month - 1, 1));
-  const offset = (first.getUTCDay() + 6) % 7;
+  const offset = first.getUTCDay();
   const start = Date.UTC(year, month - 1, 1 - offset);
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const weeks = Math.ceil((offset + daysInMonth) / 7);
@@ -43,7 +43,7 @@ export function monthGrid(year: number, month: number): DayCell[][] {
       row.push({
         date: isoDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()),
         inMonth: d.getUTCMonth() + 1 === month,
-        weekend: i >= 5,
+        weekend: i === 0 || i === 6,
       });
     }
     out.push(row);

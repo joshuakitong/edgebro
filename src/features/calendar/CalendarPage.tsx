@@ -31,7 +31,7 @@ const TONE: Record<DayTone, string> = {
   muted: 'bg-surface border-border',
 };
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function CalendarPage() {
   const [params, setParams] = useSearchParams();
