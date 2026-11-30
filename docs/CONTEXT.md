@@ -55,7 +55,7 @@ Dev first; prod only after testing, per the workflow rules.
 - **Live/Backtest and account** are one shared preference in localStorage (`edgebro.scope`),
   used by every page and kept across sign-out; they are not in the URL.
 - **Accounts follow the mode:** backtest-type accounts appear only under Backtest, every other
-  type only under Live (filters and the New entry dialog). The calendar week starts on Sunday.
+  type only under Live (filters, including Journal's, and the New entry dialog). The calendar week starts on Sunday.
 - **Killzone and POI type are stored as label text**, so renaming a preset doesn't rewrite history.
 - **Server code** (`api/`, `src/server/`, `src/domain/import`, `src/domain/stats|reports`) uses
   `.js` import specifiers so it runs under plain Node ESM on Vercel.

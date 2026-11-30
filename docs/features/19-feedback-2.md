@@ -35,3 +35,4 @@ Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_im
 - Account options follow the mode: Backtest shows only backtest-type accounts, Live every other
   type. A remembered account from the other mode is ignored (shown as "All accounts") but kept
   for when you switch back. The New entry dialog filters by its backtest checkbox.
+- Journal has an account filter too, shared with the other pages.

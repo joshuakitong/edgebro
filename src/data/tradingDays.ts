@@ -5,18 +5,14 @@ import type { Trade, TradingDay, TradingDayPatch } from './types';
 
 const DAY_SELECT = '*, account:accounts(name, currency, type, starting_balance)';
 
-export function useTradingDays(isBacktest: boolean) {
+export function useTradingDays(isBacktest: boolean, accountId: string | null = null) {
   return useQuery({
-    queryKey: ['trading_days', { isBacktest }],
-    queryFn: async () =>
-      unwrap(
-        await supabase
-          .from('trading_days')
-          .select(DAY_SELECT)
-          .eq('is_backtest', isBacktest)
-          .order('date', { ascending: false })
-          .limit(200),
-      ) as TradingDay[],
+    queryKey: ['trading_days', { isBacktest, accountId }],
+    queryFn: async () => {
+      let q = supabase.from('trading_days').select(DAY_SELECT).eq('is_backtest', isBacktest);
+      if (accountId) q = q.eq('account_id', accountId);
+      return unwrap(await q.order('date', { ascending: false }).limit(200)) as TradingDay[];
+    },
   });
 }
 
