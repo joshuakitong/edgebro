@@ -28,6 +28,8 @@ vi.mock('./data/tradingDays', () => ({
 
 vi.mock('./data/accounts', () => ({
   useAccounts: () => ({ data: [], isSuccess: true }),
+  useScopedAccounts: () => ({ options: [], account: null }),
+  accountsForMode: () => [],
 }));
 
 describe('App', () => {
