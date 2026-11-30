@@ -7,6 +7,7 @@ import {
   levelPriceText,
   linkIds,
   newDraft,
+  sizeLevels,
   switchUnit,
   toColumns,
   validate,
@@ -92,7 +93,7 @@ describe('derive', () => {
     ]);
   });
 
-  it('auto-ticks RR and killzone and grades the rest', () => {
+  it('starts with RR and killzone ticked and grades from all five checks', () => {
     const base = {
       orderType: 'sell_limit' as const,
       entry: '4000',
@@ -111,6 +112,51 @@ describe('derive', () => {
     );
     expect(all.rating).toBe('A+');
     expect(all.missed).toEqual([]);
+  });
+
+  it('lets RR and killzone be unticked whatever the numbers say', () => {
+    const x = derive(
+      draft({
+        orderType: 'sell_limit',
+        entry: '4000',
+        sl: { price: '4010', dist: '', unit: '$', source: 'price' },
+        tp: { price: '3980', dist: '', unit: '$', source: 'price' },
+        checkBias: true,
+        checkPoi: true,
+        checkEntryModel: true,
+        checkRr: false,
+        checkKillzone: false,
+      }),
+    );
+    expect([x.rr, x.rating]).toEqual([2, 'B']);
+  });
+});
+
+describe('sizeLevels', () => {
+  it('sizes the SL from lot and risk % and keeps a 2R TP by default', () => {
+    const patch = sizeLevels(draft({ lot: '1', riskPercent: '1' }), 100000);
+    expect(patch?.sl).toMatchObject({ dist: '10', source: 'dist' });
+    expect(patch?.tp).toMatchObject({ dist: '20', source: 'dist' });
+  });
+
+  it('keeps the current RR and the chosen unit', () => {
+    const d = draft({
+      orderType: 'buy_limit',
+      entry: '4000',
+      lot: '0.5',
+      riskPercent: '0.5',
+      sl: { price: '3990', dist: '', unit: 'pips', source: 'price' },
+      tp: { price: '4030', dist: '', unit: 'pips', source: 'price' },
+    });
+    const patch = sizeLevels(d, 100000)!;
+    expect([patch.sl?.dist, patch.tp?.dist]).toEqual(['100', '300']);
+    const x = derive({ ...d, ...patch });
+    expect([x.sl, x.tp, x.risk]).toEqual([3990, 4030, 500]);
+  });
+
+  it('needs a balance and a lot', () => {
+    expect(sizeLevels(draft({ lot: '1' }), null)).toBeNull();
+    expect(sizeLevels(draft({ lot: '' }), 100000)).toBeNull();
   });
 
   it('computes R from the exit price against the initial SL', () => {
@@ -174,7 +220,7 @@ describe('toColumns', () => {
       opened_at: '2026-11-12T13:30:00.000Z',
       closed_at: '2026-11-12T15:05:00.000Z',
       r_multiple: 2,
-      rating: 'C+',
+      rating: 'C',
       check_rr: true,
       check_killzone: true,
       poi_note: null,

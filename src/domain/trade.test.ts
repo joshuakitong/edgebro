@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  autoChecks,
+  slDistanceForRisk,
   directionFor,
   distance,
   estimatePnl,
@@ -100,27 +100,16 @@ describe('rating', () => {
     check_rr: true,
   };
 
-  it('drops two steps per unchecked box', () => {
+  it('drops one grade per unchecked box, F from four misses', () => {
     const keys = Object.keys(all) as (keyof Checks)[];
     const grades = [0, 1, 2, 3, 4, 5].map((n) =>
       ratingFor(Object.fromEntries(keys.map((k, i) => [k, i >= n])) as Checks),
     );
-    expect(grades).toEqual(['A+', 'A-', 'B', 'C+', 'C-', 'F']);
+    expect(grades).toEqual(['A+', 'A', 'B', 'C', 'F', 'F']);
   });
 
   it('names the missed checks', () => {
     expect(missedChecks({ ...all, check_rr: false })).toEqual(['RR of 2 or more']);
-  });
-
-  it('ticks RR and killzone automatically', () => {
-    expect(autoChecks({ rr: 2, killzone: 'NY open' })).toEqual({
-      check_rr: true,
-      check_killzone: true,
-    });
-    expect(autoChecks({ rr: 1.9, killzone: ' ' })).toEqual({
-      check_rr: false,
-      check_killzone: false,
-    });
   });
 });
 
@@ -138,5 +127,18 @@ describe('results', () => {
     expect(rFromResult('be', 2.5)).toBe(0);
     expect(rFromResult('partial_tp', 2.5)).toBeNull();
     expect(rFromResult('cancelled', 2.5)).toBeNull();
+  });
+});
+
+describe('slDistanceForRisk', () => {
+  it('sizes the SL so the lot risks the chosen share of the balance', () => {
+    expect(slDistanceForRisk(100000, 1, 1)).toBe(10);
+    expect(slDistanceForRisk(100000, 1, 0.67)).toBe(14.93);
+    expect(slDistanceForRisk(100000, 0.5, 1)).toBe(5);
+  });
+
+  it('needs a balance, a risk and a lot', () => {
+    expect(slDistanceForRisk(0, 1, 1)).toBeNull();
+    expect(slDistanceForRisk(100000, 1, 0)).toBeNull();
   });
 });

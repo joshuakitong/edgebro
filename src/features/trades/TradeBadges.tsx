@@ -3,7 +3,7 @@ import { cn } from '../../ui/cn';
 import { GRADE_CLASS, RESULT_TONE, TONE_TEXT } from './tradeStyle';
 
 export function GradeBadge({ grade, className }: { grade: Grade | null; className?: string }) {
-  if (!grade) return <span className="text-muted">—</span>;
+  if (!grade) return <span className="text-muted">-</span>;
   return (
     <span
       className={cn(

@@ -1,5 +1,5 @@
 export function formatMoney(amount: number | null | undefined, currency = 'USD'): string {
-  if (amount == null) return '—';
+  if (amount == null) return '-';
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,
@@ -8,7 +8,7 @@ export function formatMoney(amount: number | null | undefined, currency = 'USD')
 }
 
 export function formatSigned(n: number | null | undefined, digits = 2, suffix = ''): string {
-  if (n == null || Number.isNaN(n)) return '—';
+  if (n == null || Number.isNaN(n)) return '-';
   const sign = n > 0 ? '+' : n < 0 ? '−' : '';
   return `${sign}${Math.abs(n).toFixed(digits)}${suffix}`;
 }

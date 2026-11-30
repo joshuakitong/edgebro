@@ -13,7 +13,7 @@ import {
   type OrderType,
   type Result,
 } from '../../domain/trade';
-import { formatMoney, formatSigned } from '../../lib/format';
+import { formatMoney, formatSigned, parseNumber } from '../../lib/format';
 import { Card } from '../../ui/Card';
 import { Chip } from '../../ui/Chip';
 import { Checkbox, Field, Input, Select, Textarea } from '../../ui/fields';
@@ -22,7 +22,7 @@ import { BiasPicker } from '../journal/BiasPicker';
 import { TagPicker } from '../tags/TagPicker';
 import { LevelInput } from './LevelInput';
 import { GradeBadge } from './TradeBadges';
-import type { Derived, DistUnit, TradeDraft } from './tradeDraft';
+import { sizeLevels, type Derived, type DistUnit, type TradeDraft } from './tradeDraft';
 import { RESULT_TONE, rTone } from './tradeStyle';
 
 const POI_TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', 'D', 'W'];
@@ -34,8 +34,11 @@ export interface TradeFormProps {
   dayDate: string;
   isBacktest: boolean;
   onUnitChange: (u: DistUnit) => void;
+  /** Account balance that Risk % applies to; null when the account has none. */
+  balance: number | null;
   checkins?: ReactNode;
-  charts?: ReactNode;
+  planCharts?: ReactNode;
+  outcomeCharts?: ReactNode;
 }
 
 export function Section({
@@ -58,28 +61,52 @@ export function Section({
   );
 }
 
+function PhaseHeading({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="flex items-center gap-3 text-xs font-semibold tracking-wider text-muted uppercase">
+      {children}
+      <span className="h-px flex-1 bg-border" />
+    </h2>
+  );
+}
+
 export function TradeForm(props: TradeFormProps) {
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
-      <div className="flex flex-col gap-4">
-        <OrderSection {...props} />
-        <AnalysisSection {...props} />
-        <ChecklistSection {...props} />
+    <div className="flex flex-col gap-4">
+      <PhaseHeading>Pre-trade</PhaseHeading>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          <OrderSection {...props} />
+          <AnalysisSection {...props} />
+        </div>
+        <div className="flex flex-col gap-4">
+          <ChecklistSection {...props} />
+          {props.planCharts}
+          <JournalSection {...props} phase="pre" />
+        </div>
       </div>
-      <div className="flex flex-col gap-4">
-        {props.charts}
-        <JournalSection {...props} phase="pre" />
-        {props.checkins}
-        <OutcomeSection {...props} />
-        <JournalSection {...props} phase="post" />
-        <ReviewSection {...props} />
+      <PhaseHeading>Post-trade</PhaseHeading>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          {props.checkins}
+          <OutcomeSection {...props} />
+          <ReviewSection {...props} />
+        </div>
+        <div className="flex flex-col gap-4">
+          {props.outcomeCharts}
+          <JournalSection {...props} phase="post" />
+        </div>
       </div>
     </div>
   );
 }
 
-function OrderSection({ draft, set, derived, dayDate, onUnitChange }: TradeFormProps) {
+function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: TradeFormProps) {
   const symbol = draft.symbol;
+  // Lot and Risk % re-size SL and TP; typing SL or TP afterwards still overrides them.
+  const sized = (patch: Partial<TradeDraft>) =>
+    set({ ...patch, ...(sizeLevels({ ...draft, ...patch }, balance) ?? {}) });
+  const pct = parseNumber(draft.riskPercent);
   return (
     <Section title="Order">
       <div className="flex flex-wrap items-end gap-3">
@@ -117,7 +144,7 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange }: TradeFormP
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Lot size">
           {(id) => (
             <Input
@@ -125,7 +152,27 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange }: TradeFormP
               inputMode="decimal"
               className="num"
               value={draft.lot}
-              onChange={(e) => set({ lot: e.target.value })}
+              onChange={(e) => sized({ lot: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field
+          label="Risk %"
+          hint={
+            balance == null
+              ? 'Add a starting balance to the account to fill SL and TP.'
+              : pct != null
+                ? `${formatMoney((balance * pct) / 100)} of ${formatMoney(balance)}`
+                : undefined
+          }
+        >
+          {(id) => (
+            <Input
+              id={id}
+              inputMode="decimal"
+              className="num"
+              value={draft.riskPercent}
+              onChange={(e) => sized({ riskPercent: e.target.value })}
             />
           )}
         </Field>
@@ -148,7 +195,7 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange }: TradeFormP
           <Chip
             key={l}
             selected={derived.lot === l}
-            onClick={() => set({ lot: String(l) })}
+            onClick={() => sized({ lot: String(l) })}
             className="h-6 px-2.5 num"
           >
             {l}
@@ -178,19 +225,19 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange }: TradeFormP
       <dl className="grid grid-cols-3 gap-3 rounded-lg bg-bg px-4 py-3">
         <Stat label="RR">
           <span className={derived.rr != null && derived.rr < 2 ? 'text-warn' : ''}>
-            {derived.rr ?? '—'}
+            {derived.rr ?? '-'}
           </span>
         </Stat>
         <Stat label="SL / TP">
-          {derived.slDist ?? '—'} / {derived.tpDist ?? '—'}
+          {derived.slDist ?? '-'} / {derived.tpDist ?? '-'}
           {derived.slDist != null && (
             <span className="block text-xs text-muted">
               {toPips(derived.slDist, symbol)} /{' '}
-              {derived.tpDist != null ? toPips(derived.tpDist, symbol) : '—'} pips
+              {derived.tpDist != null ? toPips(derived.tpDist, symbol) : '-'} pips
             </span>
           )}
         </Stat>
-        <Stat label="Risk">{derived.risk != null ? formatMoney(derived.risk) : '—'}</Stat>
+        <Stat label="Risk">{derived.risk != null ? formatMoney(derived.risk) : '-'}</Stat>
       </dl>
       {derived.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-warn">
@@ -216,36 +263,6 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange }: TradeFormP
               value={draft.openedTime}
               onChange={(e) => set({ openedTime: e.target.value })}
             />
-          )}
-        </Field>
-        <Field
-          label="Exit (PHT)"
-          hint={
-            draft.closedDate && draft.closedTime
-              ? formatTimePair(zonedToUtc(draft.closedDate, draft.closedTime))
-              : undefined
-          }
-        >
-          {(id) => (
-            <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
-              <Input
-                id={id}
-                type="date"
-                aria-label="Exit date"
-                className="min-w-0"
-                value={draft.closedDate}
-                onChange={(e) => set({ closedDate: e.target.value })}
-              />
-              <Input
-                type="time"
-                aria-label="Exit time"
-                value={draft.closedTime}
-                onChange={(e) =>
-                  set({ closedTime: e.target.value, closedDate: draft.closedDate || dayDate })
-                }
-                className="min-w-0"
-              />
-            </div>
           )}
         </Field>
       </div>
@@ -294,7 +311,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
             onChange={(e) => set({ poiTf: e.target.value })}
             className="w-20"
           >
-            <option value="">—</option>
+            <option value="">-</option>
             {POI_TIMEFRAMES.map((tf) => (
               <option key={tf}>{tf}</option>
             ))}
@@ -369,10 +386,12 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
   );
 }
 
-const MANUAL: Record<'check_bias' | 'check_poi' | 'check_entry_model', keyof TradeDraft> = {
+const CHECK_FIELD: Record<CheckKey, keyof TradeDraft> = {
   check_bias: 'checkBias',
   check_poi: 'checkPoi',
   check_entry_model: 'checkEntryModel',
+  check_killzone: 'checkKillzone',
+  check_rr: 'checkRr',
 };
 
 function ChecklistSection({ draft, set, derived }: TradeFormProps) {
@@ -383,22 +402,7 @@ function ChecklistSection({ draft, set, derived }: TradeFormProps) {
     >
       <div className="flex flex-col gap-2.5">
         {(Object.keys(CHECKS) as CheckKey[]).map((key) => {
-          if (key === 'check_rr' || key === 'check_killzone') {
-            return (
-              <Checkbox
-                key={key}
-                checked={derived.checks[key]}
-                disabled
-                readOnly
-                label={
-                  <>
-                    {CHECKS[key]} <span className="text-xs text-muted">· auto</span>
-                  </>
-                }
-              />
-            );
-          }
-          const field = MANUAL[key];
+          const field = CHECK_FIELD[key];
           return (
             <Checkbox
               key={key}
@@ -446,7 +450,7 @@ function JournalSection({
   );
 }
 
-function OutcomeSection({ draft, set, derived }: TradeFormProps) {
+function OutcomeSection({ draft, set, derived, dayDate }: TradeFormProps) {
   return (
     <Section title="Result">
       <div role="group" aria-label="Result" className="flex flex-wrap gap-1.5">
@@ -468,6 +472,38 @@ function OutcomeSection({ draft, set, derived }: TradeFormProps) {
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <div className="col-span-2 sm:col-span-3">
+            <Field
+              label="Exit (PHT)"
+              hint={
+                draft.closedDate && draft.closedTime
+                  ? formatTimePair(zonedToUtc(draft.closedDate, draft.closedTime))
+                  : undefined
+              }
+            >
+              {(id) => (
+                <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
+                  <Input
+                    id={id}
+                    type="date"
+                    aria-label="Exit date"
+                    className="min-w-0"
+                    value={draft.closedDate}
+                    onChange={(e) => set({ closedDate: e.target.value })}
+                  />
+                  <Input
+                    type="time"
+                    aria-label="Exit time"
+                    value={draft.closedTime}
+                    onChange={(e) =>
+                      set({ closedTime: e.target.value, closedDate: draft.closedDate || dayDate })
+                    }
+                    className="min-w-0"
+                  />
+                </div>
+              )}
+            </Field>
+          </div>
           <Field label="Exit price">
             {(id) => (
               <Input

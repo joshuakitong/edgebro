@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { compressImage, storagePath, type Slot } from '../features/screenshots/image';
 import { supabase } from '../lib/supabase';
 import { unwrap } from './queryClient';
@@ -36,72 +36,55 @@ export function useScreenshots(tradeId: string | undefined) {
   });
 }
 
-export function useUploadScreenshot(tradeId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      slot,
-      file,
-      timeframe,
-      replacing,
-    }: {
-      slot: Slot;
-      file: Blob;
-      timeframe: string | null;
-      replacing?: string;
-    }) => {
-      const { data } = await supabase.auth.getSession();
-      const userId = data.session?.user.id;
-      if (!userId) throw new Error('Not signed in.');
-      const image = await compressImage(file);
-      const path = storagePath(userId, tradeId, slot);
-      const up = await supabase.storage
-        .from(BUCKET)
-        .upload(path, image.blob, { contentType: image.blob.type || 'image/webp', upsert: false });
-      if (up.error) throw new Error(up.error.message);
-      unwrap(
-        await supabase
-          .from('screenshots')
-          .upsert(
-            {
-              trade_id: tradeId,
-              slot,
-              timeframe,
-              storage_path: path,
-              width: image.width,
-              height: image.height,
-              bytes: image.blob.size,
-            },
-            { onConflict: 'trade_id,slot' },
-          )
-          .select()
-          .single(),
-      );
-      if (replacing) await supabase.storage.from(BUCKET).remove([replacing]);
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['screenshots', tradeId] }),
-  });
+export interface UploadInput {
+  slot: Slot;
+  file: Blob;
+  timeframe: string | null;
+  replacing?: string;
 }
 
-export function useSetScreenshotTimeframe(tradeId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, timeframe }: { id: string; timeframe: string }) => {
-      unwrap(await supabase.from('screenshots').update({ timeframe }).eq('id', id));
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['screenshots', tradeId] }),
-  });
+/** Compresses, uploads and records one chart, replacing whatever sat in the slot. */
+export async function uploadScreenshot(
+  tradeId: string,
+  { slot, file, timeframe, replacing }: UploadInput,
+) {
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user.id;
+  if (!userId) throw new Error('Not signed in.');
+  const image = await compressImage(file);
+  const path = storagePath(userId, tradeId, slot);
+  const up = await supabase.storage
+    .from(BUCKET)
+    .upload(path, image.blob, { contentType: image.blob.type || 'image/webp', upsert: false });
+  if (up.error) throw new Error(up.error.message);
+  unwrap(
+    await supabase
+      .from('screenshots')
+      .upsert(
+        {
+          trade_id: tradeId,
+          slot,
+          timeframe,
+          storage_path: path,
+          width: image.width,
+          height: image.height,
+          bytes: image.blob.size,
+        },
+        { onConflict: 'trade_id,slot' },
+      )
+      .select()
+      .single(),
+  );
+  if (replacing) await supabase.storage.from(BUCKET).remove([replacing]);
 }
 
-export function useDeleteScreenshot(tradeId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (shot: Pick<Screenshot, 'id' | 'storage_path'>) => {
-      unwrap(await supabase.from('screenshots').delete().eq('id', shot.id));
-      await supabase.storage.from(BUCKET).remove([shot.storage_path]);
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['screenshots', tradeId] }),
-  });
+export async function setScreenshotTimeframe(id: string, timeframe: string) {
+  unwrap(await supabase.from('screenshots').update({ timeframe }).eq('id', id));
+}
+
+export async function deleteScreenshot(shot: Pick<Screenshot, 'id' | 'storage_path'>) {
+  unwrap(await supabase.from('screenshots').delete().eq('id', shot.id));
+  await supabase.storage.from(BUCKET).remove([shot.storage_path]);
 }
 
 /** Storage files aren't removed by the database cascade, so delete them before their trades. */

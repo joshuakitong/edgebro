@@ -130,7 +130,7 @@ function CheckinItem({
         <ul className="flex flex-wrap gap-x-4 text-xs">
           {checkin.trade_adjustments.map((a) => (
             <li key={a.id} className="text-warn num">
-              {FIELD_LABEL[a.field]} {a.old_value ?? '—'} → {a.new_value ?? '—'}
+              {FIELD_LABEL[a.field]} {a.old_value ?? '-'} → {a.new_value ?? '-'}
             </li>
           ))}
         </ul>

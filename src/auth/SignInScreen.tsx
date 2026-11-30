@@ -9,7 +9,7 @@ export function SignInScreen() {
     <AuthFrame>
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">EdgeBro</h1>
-        <p className="text-muted">Your XAUUSD journal.</p>
+        <p className="text-muted">Your trading journal.</p>
       </div>
       <Button onClick={() => void signInWithGoogle()}>Sign in with Google</Button>
     </AuthFrame>

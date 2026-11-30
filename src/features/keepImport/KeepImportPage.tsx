@@ -311,7 +311,7 @@ function EntryCard({
             <span className="text-muted">
               {p[k]?.tf ?? { htf: '4h', mtf: '1h', ltf: '15m' }[k]}
             </span>{' '}
-            {p[k]?.bias ? BIASES[p[k]!.bias!] : '—'}
+            {p[k]?.bias ? BIASES[p[k]!.bias!] : '-'}
           </span>
         ))}
         {p.dayNote && <span className="text-muted">Note: {p.dayNote}</span>}
@@ -399,7 +399,7 @@ function TradeReview({
         <GradeBadge grade={x.rating} className="ml-auto" />
       </div>
       <p className="text-xs text-muted num">
-        SL {x.sl ?? '—'} · TP {x.tp ?? '—'} · RR {x.rr ?? '—'}
+        SL {x.sl ?? '-'} · TP {x.tp ?? '-'} · RR {x.rr ?? '-'}
         {d.killzone && ` · ${d.killzone}`}
         {d.poiType && ` · ${d.poiTf} ${d.poiType}`}
         {trade.checkins.length > 0 &&

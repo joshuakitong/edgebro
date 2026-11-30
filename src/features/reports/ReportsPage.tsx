@@ -25,7 +25,7 @@ import { GroupTable } from './GroupTable';
 
 type Period = 'month' | '30d' | 'year' | 'all' | 'custom';
 
-const GRADE_ORDER = ['A+', 'A-', 'B', 'C+', 'C-', 'F'];
+const GRADE_ORDER = ['A+', 'A', 'B', 'C', 'F'];
 
 function periodRange(period: Period, today: string): { from: string | null; to: string | null } {
   const [y, m] = today.split('-');
@@ -169,7 +169,7 @@ function Report({
   const s = summarize(trades);
   const h = headline(trades, start);
   const curve = equityCurve(trades, start);
-  const money = (n: number | null) => (n == null ? '—' : formatMoney(n, currency));
+  const money = (n: number | null) => (n == null ? '-' : formatMoney(n, currency));
   const ofKind = (kind: string) => (t: ReportTrade) =>
     t.tagIds.filter((id) => kindOf.get(id) === kind);
 
@@ -227,7 +227,7 @@ function Report({
         )}
         <Metric
           label="Win rate"
-          value={s.winRate != null ? `${s.winRate}%` : '—'}
+          value={s.winRate != null ? `${s.winRate}%` : '-'}
           sub={`${s.wins}W · ${s.losses}L · ${s.breakeven} BE`}
         />
         <Metric
@@ -237,13 +237,13 @@ function Report({
         />
         <Metric
           label="Profit factor"
-          value={s.profitFactor ?? '—'}
+          value={s.profitFactor ?? '-'}
           sub={`expectancy ${money(h.expectancy)}`}
         />
         <Metric
           label="Total R"
           value={<span className={rTone(s.totalR)}>{formatSigned(s.totalR, 2, 'R')}</span>}
-          sub={`avg ${s.avgR != null ? formatSigned(s.avgR, 2, 'R') : '—'} · planned RR ${h.avgPlannedRr ?? '—'}`}
+          sub={`avg ${s.avgR != null ? formatSigned(s.avgR, 2, 'R') : '-'} · planned RR ${h.avgPlannedRr ?? '-'}`}
         />
         <Metric
           label="Max drawdown"

@@ -1,7 +1,7 @@
 import type { Tag, TradeColumns, TradeDetail, TradingDay } from '../../data/types';
 import { dateIn, timeIn, zonedToUtc } from '../../domain/time';
 import {
-  autoChecks,
+  DEFAULT_RISK_PERCENT,
   DEFAULT_SYMBOL,
   directionFor,
   distance,
@@ -14,7 +14,9 @@ import {
   riskAmount,
   riskReward,
   rMultiple,
+  slDistanceForRisk,
   slFromDistance,
+  TARGET_RR,
   toPips,
   tpFromDistance,
   type Bias,
@@ -40,6 +42,7 @@ export interface TradeDraft {
   orderType: OrderType;
   chosenDirection: Direction | null;
   lot: string;
+  riskPercent: string;
   entry: string;
   sl: Level;
   tp: Level;
@@ -55,6 +58,8 @@ export interface TradeDraft {
   checkBias: boolean;
   checkPoi: boolean;
   checkEntryModel: boolean;
+  checkKillzone: boolean;
+  checkRr: boolean;
   openedTime: string;
   closedDate: string;
   closedTime: string;
@@ -87,6 +92,7 @@ export function newDraft(
     orderType: 'market',
     chosenDirection: null,
     lot: '',
+    riskPercent: String(DEFAULT_RISK_PERCENT),
     entry: '',
     sl: emptyLevel(unit),
     tp: emptyLevel(unit),
@@ -102,6 +108,8 @@ export function newDraft(
     checkBias: false,
     checkPoi: false,
     checkEntryModel: false,
+    checkKillzone: true,
+    checkRr: true,
     openedTime: isToday ? timeIn(now) : '',
     closedDate: '',
     closedTime: '',
@@ -136,6 +144,7 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     orderType: t.order_type,
     chosenDirection: t.direction,
     lot: str(t.lot_size),
+    riskPercent: str(t.risk_percent),
     entry: str(t.entry),
     sl: { price: str(t.sl), dist: '', unit, source: 'price' },
     tp: { price: str(t.tp), dist: '', unit, source: 'price' },
@@ -151,6 +160,8 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     checkBias: t.check_bias,
     checkPoi: t.check_poi,
     checkEntryModel: t.check_entry_model,
+    checkKillzone: t.check_killzone,
+    checkRr: t.check_rr,
     openedTime: t.opened_at ? timeIn(new Date(t.opened_at)) : '',
     closedDate: t.closed_at ? dateIn(new Date(t.closed_at)) : '',
     closedTime: t.closed_at ? timeIn(new Date(t.closed_at)) : '',
@@ -222,6 +233,33 @@ export function switchUnit(level: Level, unit: DistUnit, symbol: string): Level 
   return { ...level, unit, dist: String(unit === 'pips' ? toPips(d, symbol) : d) };
 }
 
+function distLevel(dollars: number, unit: DistUnit, symbol: string): Level {
+  return {
+    price: '',
+    dist: String(unit === 'pips' ? toPips(dollars, symbol) : dollars),
+    unit,
+    source: 'dist',
+  };
+}
+
+/**
+ * SL and TP sized from the lot and risk %: the SL risks that share of the account balance, the
+ * TP keeps the current RR (or 2 when there isn't one yet). Null when anything is missing.
+ */
+export function sizeLevels(d: TradeDraft, balance: number | null): Partial<TradeDraft> | null {
+  const lot = parseNumber(d.lot);
+  const pct = parseNumber(d.riskPercent);
+  if (balance == null || lot == null || pct == null) return null;
+  const slDist = slDistanceForRisk(balance, pct, lot, d.symbol);
+  if (slDist == null) return null;
+  const rr = derive(d).rr ?? TARGET_RR;
+  const tpDist = Math.round(slDist * rr * 100) / 100;
+  return {
+    sl: distLevel(slDist, d.sl.unit, d.symbol),
+    tp: distLevel(tpDist, d.tp.unit, d.symbol),
+  };
+}
+
 export interface Derived {
   direction: Direction | null;
   entry: number | null;
@@ -233,7 +271,6 @@ export interface Derived {
   lot: number | null;
   risk: number | null;
   checks: Checks;
-  autoChecked: { check_rr: boolean; check_killzone: boolean };
   rating: Grade;
   missed: string[];
   warnings: string[];
@@ -255,12 +292,12 @@ export function derive(d: TradeDraft, initialSl: number | null = null): Derived 
   const lot = parseNumber(d.lot);
   const risk =
     entry != null && sl != null && lot != null ? riskAmount(entry, sl, lot, d.symbol) : null;
-  const autoChecked = autoChecks({ rr, killzone: d.killzone });
   const checks: Checks = {
     check_bias: d.checkBias,
     check_poi: d.checkPoi,
     check_entry_model: d.checkEntryModel,
-    ...autoChecked,
+    check_killzone: d.checkKillzone,
+    check_rr: d.checkRr,
   };
 
   const warnings: string[] = [];
@@ -299,7 +336,6 @@ export function derive(d: TradeDraft, initialSl: number | null = null): Derived 
     lot,
     risk,
     checks,
-    autoChecked,
     rating: ratingFor(checks),
     missed: missedChecks(checks),
     warnings,
@@ -335,6 +371,7 @@ export function toColumns(
     order_type: d.orderType,
     direction: x.direction,
     lot_size: x.lot,
+    risk_percent: parseNumber(d.riskPercent),
     entry: x.entry,
     sl: x.sl,
     tp: x.tp,

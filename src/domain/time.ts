@@ -70,12 +70,12 @@ function clock(iso: string, timeZone: string): string {
 
 /** "9:32 PM PHT · 8:32 AM NY" */
 export function formatTimePair(iso: string | null | undefined): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   return `${clock(iso, PH_TZ)} PHT · ${clock(iso, NY_TZ)} NY`;
 }
 
 export function formatDateTimePH(iso: string | null | undefined): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',

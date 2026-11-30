@@ -41,7 +41,7 @@ export function BiasBadge({ bias, tf }: { bias: Bias | null; tf: string }) {
             <span aria-hidden>{BIAS_ICON[bias]}</span> {BIASES[bias]}
           </>
         ) : (
-          '—'
+          '-'
         )}
       </span>
     </span>

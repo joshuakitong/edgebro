@@ -87,18 +87,17 @@ SL and TP are stored as prices and shown both ways. For a sell at 4000 with SL 1
 
 ### Setup rating
 
-The rating is computed from five checklist boxes on the trade, not picked by hand. All five checked is A+; each unchecked box drops the grade two steps.
+The rating is computed from five checklist boxes on the trade, not picked by hand. All five checked is A+; each unchecked box drops one grade, and four or more misses is F.
 
 | Unchecked | Rating |
 | --------- | ------ |
 | 0         | A+     |
-| 1         | A-     |
+| 1         | A      |
 | 2         | B      |
-| 3         | C+     |
-| 4         | C-     |
-| 5         | F      |
+| 3         | C      |
+| 4 or 5    | F      |
 
-The five checks: bias alignment (replaces HTFC from Keep), high-probability POI, entry model (liquidity sweep + market shift), inside a killzone, RR of 2 or more. RR and killzone tick themselves from the trade's own fields; the trade page shows which checks were missed.
+The five checks: bias alignment (replaces HTFC from Keep), high-probability POI, entry model (liquidity sweep + market shift), inside a killzone, RR of 2 or more. All five are ticked by hand; RR and killzone start ticked on a new trade and can be unticked. The trade page shows which checks were missed.
 
 ### Cancelled setups
 

@@ -56,7 +56,7 @@ export interface TradingDay {
   ltf_tf: string;
   day_note: string | null;
   created_at: string;
-  account?: Pick<Account, 'name' | 'currency' | 'type'> | null;
+  account?: Pick<Account, 'name' | 'currency' | 'type' | 'starting_balance'> | null;
 }
 
 export type TradingDayPatch = Partial<
@@ -78,6 +78,7 @@ export interface Trade {
   order_type: OrderType;
   direction: Direction;
   lot_size: number | null;
+  risk_percent: number | null;
   entry: number | null;
   sl: number | null;
   tp: number | null;

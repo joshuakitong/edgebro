@@ -5,7 +5,7 @@ import type { TradeFilters } from '../features/tradeList/filters';
 import type { Trade, TradeColumns, TradeDetail, TradeListItem } from './types';
 
 const DETAIL_SELECT =
-  '*, trade_tags(tag_id), journal_emotions(tag_id, phase, checkin_id), trading_day:trading_days(*, account:accounts(name, currency, type))';
+  '*, trade_tags(tag_id), journal_emotions(tag_id, phase, checkin_id), trading_day:trading_days(*, account:accounts(name, currency, type, starting_balance))';
 
 export function useDayTrades(dayId: string | undefined) {
   return useQuery({
