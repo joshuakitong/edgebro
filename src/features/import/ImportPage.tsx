@@ -20,7 +20,7 @@ import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../ui/state
 
 const PLAN_LABEL: Record<Plan['kind'], string> = {
   matched: 'Matches a journaled trade',
-  linked: 'Already linked — update',
+  linked: 'Already linked, update',
   create: 'New draft trade',
   skip: 'Skipped',
 };
@@ -276,7 +276,7 @@ function PreviewTable({
                       )}
                     </td>
                     <td className="px-2 py-2 text-right whitespace-nowrap num">
-                      {d ? `${d.openPrice ?? '—'} → ${d.closePrice ?? '—'}` : ''}
+                      {d ? `${d.openPrice ?? '-'} → ${d.closePrice ?? '-'}` : ''}
                     </td>
                     <td
                       className={cn(

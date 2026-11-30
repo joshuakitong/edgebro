@@ -34,7 +34,7 @@ describe('time', () => {
 
   it('shows PH time with NY time alongside', () => {
     expect(formatTimePair('2026-11-12T13:30:00Z')).toBe('9:30 PM PHT · 8:30 AM NY');
-    expect(formatTimePair(null)).toBe('—');
+    expect(formatTimePair(null)).toBe('-');
   });
 
   it('formats a calendar day without shifting it', () => {

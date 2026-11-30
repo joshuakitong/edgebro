@@ -11,7 +11,8 @@ import { ORDER_TYPES } from '../../domain/trade';
 import { Button } from '../../ui/Button';
 import { ErrorState, LoadingState } from '../../ui/states';
 import { CheckinsSection, type Levels } from '../checkins/CheckinsSection';
-import { ChartSlots } from '../screenshots/ChartSlots';
+import { ChartSection } from '../screenshots/ChartSlots';
+import { OUTCOME_SLOTS, PLAN_SLOTS, useCharts } from '../screenshots/useCharts';
 import { GradeBadge, ResultLabel } from './TradeBadges';
 import {
   derive,
@@ -83,7 +84,8 @@ export function TradeEditor({
   const remove = useDeleteTrade();
   const navigate = useNavigate();
   const derived = useMemo(() => derive(draft, initialSl), [draft, initialSl]);
-  const dirty = JSON.stringify(draft) !== baseline;
+  const charts = useCharts(trade?.id ?? null, day);
+  const dirty = JSON.stringify(draft) !== baseline || charts.staged > 0;
 
   useEffect(() => {
     if (!dirty) return;
@@ -131,7 +133,16 @@ export function TradeEditor({
       post: links.post,
     });
     setBaseline(JSON.stringify(draft));
-    if (!trade) navigate(`/trades/${id}`, { replace: true });
+    if (!trade) {
+      try {
+        await charts.flush(id);
+      } catch (e) {
+        window.alert(
+          `The trade was saved, but a chart failed to upload: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
+      navigate(`/trades/${id}`, { replace: true });
+    }
   }
 
   async function del() {
@@ -152,7 +163,9 @@ export function TradeEditor({
         dayDate={day.date}
         isBacktest={day.is_backtest}
         onUnitChange={onUnitChange}
-        charts={<ChartSlots tradeId={trade?.id ?? null} day={day} />}
+        balance={day.account?.starting_balance ?? null}
+        planCharts={<ChartSection charts={charts} slots={PLAN_SLOTS} title="Charts" />}
+        outcomeCharts={<ChartSection charts={charts} slots={OUTCOME_SLOTS} title="Outcome chart" />}
         checkins={
           trade && (
             <CheckinsSection

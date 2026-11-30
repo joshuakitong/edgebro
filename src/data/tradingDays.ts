@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import { unwrap } from './queryClient';
 import type { Trade, TradingDay, TradingDayPatch } from './types';
 
-const DAY_SELECT = '*, account:accounts(name, currency, type)';
+const DAY_SELECT = '*, account:accounts(name, currency, type, starting_balance)';
 
 export function useTradingDays(isBacktest: boolean) {
   return useQuery({

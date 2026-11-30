@@ -27,7 +27,7 @@ import {
 } from './filters';
 import { SummaryStrip } from './SummaryStrip';
 
-const GRADES: Grade[] = ['A+', 'A-', 'B', 'C+', 'C-', 'F'];
+const GRADES: Grade[] = ['A+', 'A', 'B', 'C', 'F'];
 
 export function TradeListPage() {
   const [params, setParams] = useSearchParams();

@@ -19,15 +19,21 @@ export function migrationFiles(): string[] {
     .sort();
 }
 
-export async function freshDb(): Promise<PGlite> {
+export async function applyMigration(db: PGlite, file: string) {
+  try {
+    await db.exec(readFileSync(join(root, 'migrations', file), 'utf8'));
+  } catch (e) {
+    throw new Error(`Migration ${file} failed: ${(e as Error).message}`, { cause: e });
+  }
+}
+
+/** A database with every migration applied, or only the ones sorting before `before`. */
+export async function freshDb({ before }: { before?: string } = {}): Promise<PGlite> {
   const db = await PGlite.create();
   await db.exec(readFileSync(join(root, 'test', 'supabase-stub.sql'), 'utf8'));
   for (const file of migrationFiles()) {
-    try {
-      await db.exec(readFileSync(join(root, 'migrations', file), 'utf8'));
-    } catch (e) {
-      throw new Error(`Migration ${file} failed: ${(e as Error).message}`, { cause: e });
-    }
+    if (before && file >= before) break;
+    await applyMigration(db, file);
   }
   await db.query('insert into auth.users (id, email) values ($1, $2), ($3, $4)', [
     OWNER.id,
