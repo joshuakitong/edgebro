@@ -426,24 +426,59 @@ function JournalSection({
   isBacktest,
   phase,
 }: TradeFormProps & { phase: 'pre' | 'post' }) {
-  const isPre = phase === 'pre';
+  if (phase === 'pre') {
+    return (
+      <Section title="Pre-trade">
+        <Field label="Notes">
+          {(id) => (
+            <Textarea
+              id={id}
+              value={draft.notes}
+              onChange={(e) => set({ notes: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="Journal">
+          {(id) => (
+            <Textarea
+              id={id}
+              placeholder="What you see and why you are taking it."
+              value={draft.preJournal}
+              onChange={(e) => set({ preJournal: e.target.value })}
+              className="min-h-24"
+            />
+          )}
+        </Field>
+        {!isBacktest && (
+          <Field label="Emotions">
+            {() => (
+              <TagPicker
+                kind="emotion"
+                label="Pre-trade emotions"
+                selected={draft.preEmotionIds}
+                onChange={(ids) => set({ preEmotionIds: ids })}
+              />
+            )}
+          </Field>
+        )}
+      </Section>
+    );
+  }
   return (
-    <Section title={isPre ? 'Pre-trade journal' : 'Post-trade journal'}>
+    <Section title="Post-trade journal">
       <Textarea
-        aria-label={isPre ? 'Pre-trade journal' : 'Post-trade journal'}
-        placeholder={isPre ? 'What you see and why you are taking it.' : 'How it played out.'}
-        value={isPre ? draft.preJournal : draft.postJournal}
-        onChange={(e) =>
-          set(isPre ? { preJournal: e.target.value } : { postJournal: e.target.value })
-        }
+        aria-label="Post-trade journal"
+        placeholder="How it played out."
+        value={draft.postJournal}
+        onChange={(e) => set({ postJournal: e.target.value })}
         className="min-h-24"
       />
       {!isBacktest && (
         <TagPicker
           kind="emotion"
-          label={isPre ? 'Pre-trade emotions' : 'Post-trade emotions'}
-          selected={isPre ? draft.preEmotionIds : draft.postEmotionIds}
-          onChange={(ids) => set(isPre ? { preEmotionIds: ids } : { postEmotionIds: ids })}
+          label="Post-trade emotions"
+          selected={draft.postEmotionIds}
+          onChange={(ids) => set({ postEmotionIds: ids })}
         />
       )}
     </Section>
@@ -615,11 +650,6 @@ function ReviewSection({ draft, set }: TradeFormProps) {
             onChange={(e) => set({ tradeManagement: e.target.value })}
             className="min-h-16"
           />
-        )}
-      </Field>
-      <Field label="Notes">
-        {(id) => (
-          <Textarea id={id} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
         )}
       </Field>
     </Section>
