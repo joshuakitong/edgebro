@@ -34,7 +34,8 @@ PGlite (a real Postgres in WebAssembly with a stub of Supabase's `auth` and `sto
 `supabase/test/`), including RLS, then applied by hand:
 
 - **Supabase CLI (recommended):** `npx supabase login`, then
-  `npx supabase link --project-ref <ref>` and `npx supabase db push`. It applies every file in
+  `npx supabase link --project-ref <ref>` and `npx supabase db push --remote` (without
+  `--remote` the CLI targets a local Docker database). It applies every file in
   `supabase/migrations/` in order and records them. The first one (`is_authorized_user`) is
   `create or replace`, so re-applying it is harmless.
 - **SQL editor:** paste each file in filename order.
@@ -141,9 +142,13 @@ hold the three biases plus a day note; trades sit under days.
 ## Rules and lists
 
 - **Rating** — five checks: bias alignment, high-probability POI, entry model (liquidity sweep +
-  market shift), inside a killzone, RR ≥ 2. Unchecked count → grade: 0→A+, 1→A-, 2→B, 3→C+,
-  4→C-, 5→F. RR and killzone checks auto-tick from the trade's own fields; the trade page shows
-  which checks were missed.
+  market shift), inside a killzone, RR ≥ 2. Unchecked count → grade: 0→A+, 1→A, 2→B, 3→C,
+  4 or 5→F (changed 2026-11-30 from A+/A-/B/C+/C-/F). RR and killzone start ticked on a new trade
+  and are unticked by hand, never read from the time or RR; the trade page shows which checks
+  were missed.
+- **Risk %** — stored per trade, default 1%. Lot size and Risk % fill SL and TP as distances:
+  SL = balance × risk % ÷ (lot × 100), TP keeps the current RR or 2. The balance is the
+  account's starting balance.
 - **Results** — Full TP, Partial TP, BE, Partial SL, Full SL, Cancelled. Cancelled keeps its
   plan, screenshots and journals, has no fill, and never counts in win rate.
 - **Backtest** — a checkbox ("Is this a backtest trade?") that asks for trade date _and_ time; no

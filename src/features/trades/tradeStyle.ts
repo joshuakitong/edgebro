@@ -12,10 +12,9 @@ export const RESULT_TONE: Record<Result, ChipTone> = {
 
 export const GRADE_CLASS: Record<Grade, string> = {
   'A+': 'bg-profit/15 text-profit',
-  'A-': 'bg-profit/15 text-profit',
+  A: 'bg-profit/15 text-profit',
   B: 'bg-accent/15 text-accent',
-  'C+': 'bg-warn/15 text-warn',
-  'C-': 'bg-warn/15 text-warn',
+  C: 'bg-warn/15 text-warn',
   F: 'bg-loss/15 text-loss',
 };
 

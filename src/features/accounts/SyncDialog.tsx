@@ -89,7 +89,7 @@ function SyncPanel({ account }: { account: Account }) {
               </Button>
             </div>
             <p className="text-xs text-warn">
-              Copy it now — it's shown only once. EdgeBro stores just a hash of it.
+              Copy it now: it's shown only once. EdgeBro stores just a hash of it.
             </p>
           </>
         ) : account.ingest_token_hint ? (

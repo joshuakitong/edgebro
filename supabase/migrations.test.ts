@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PGlite, Transaction } from '@electric-sql/pglite';
-import { asUser, freshDb, OWNER, STRANGER } from './test/db.ts';
+import { applyMigration, asUser, freshDb, OWNER, STRANGER } from './test/db.ts';
 
 let db: PGlite;
 
@@ -38,11 +38,11 @@ describe('tags', () => {
           .n;
       });
     const first = await count();
-    expect(first).toBe(36);
+    expect(first).toBe(33);
     await asUser(db, OWNER, (tx) =>
       tx.query("update public.tags set archived = true where label = 'Bored'"),
     );
-    expect(await count()).toBe(36);
+    expect(await count()).toBe(33);
   });
 
   it('does not seed for a stranger', async () => {
@@ -376,5 +376,73 @@ describe('accounts RLS', () => {
         tx.query("insert into public.accounts (name, type) values ('x', 'crypto')"),
       ),
     ).rejects.toThrow(/check constraint/);
+  });
+});
+
+describe('ui pass migration', () => {
+  const UI_PASS = '20261201100000_ui_pass.sql';
+
+  async function dayFor(tx: Transaction, name: string) {
+    const acc = await tx.query<{ id: string }>(
+      "insert into public.accounts (name, type) values ($1, 'personal') returning id",
+      [name],
+    );
+    const day = await tx.query<{ id: string }>(
+      "insert into public.trading_days (account_id, date) values ($1, '2026-11-12') returning id",
+      [acc.rows[0].id],
+    );
+    return day.rows[0].id;
+  }
+
+  it('remaps old grades, swaps the confluence presets and archives the used ones', async () => {
+    const old = await freshDb({ before: UI_PASS });
+    const { orderBlock, tradeId } = await asUser(old, OWNER, async (tx) => {
+      await tx.query('select public.ensure_default_tags()');
+      const trade = await tx.query<{ id: string }>(
+        "insert into public.trades (trading_day_id, order_type, direction, rating) values ($1, 'market', 'buy', 'C-') returning id",
+        [await dayFor(tx, 'Old')],
+      );
+      const ob = await tx.query<{ id: string }>(
+        "select id from public.tags where kind = 'confluence' and label = 'Order block'",
+      );
+      await tx.query('insert into public.trade_tags (trade_id, tag_id) values ($1, $2)', [
+        trade.rows[0].id,
+        ob.rows[0].id,
+      ]);
+      return { orderBlock: ob.rows[0].id, tradeId: trade.rows[0].id };
+    });
+
+    await applyMigration(old, UI_PASS);
+
+    const trade = await old.query('select rating, risk_percent from public.trades where id = $1', [
+      tradeId,
+    ]);
+    expect(trade.rows).toEqual([{ rating: 'F', risk_percent: null }]);
+
+    const tags = await old.query<{ id: string; label: string; archived: boolean }>(
+      "select id, label, archived from public.tags where kind = 'confluence' order by archived, sort",
+    );
+    expect(tags.rows.map((t) => [t.label, t.archived])).toEqual([
+      ['Liquidity sweep', false],
+      ['Market shift', false],
+      ['High Probability POI', false],
+      ['Equal Liquidity', false],
+      ['Order block', true],
+    ]);
+    expect(tags.rows.find((t) => t.label === 'Order block')?.id).toBe(orderBlock);
+    await old.close();
+  }, 60_000);
+
+  it('accepts the new grades and a risk % above 0', async () => {
+    const insert = (rating: string, risk: number) =>
+      asUser(db, OWNER, async (tx) => {
+        await tx.query(
+          "insert into public.trades (trading_day_id, order_type, direction, rating, risk_percent) values ($1, 'market', 'buy', $2, $3)",
+          [await dayFor(tx, `risk ${rating} ${risk}`), rating, risk],
+        );
+      });
+    await expect(insert('A', 1)).resolves.toBeUndefined();
+    await expect(insert('A-', 1)).rejects.toThrow(/check constraint/);
+    await expect(insert('B', 0)).rejects.toThrow(/check constraint/);
   });
 });

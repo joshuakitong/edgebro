@@ -3,7 +3,7 @@ export type OrderType = 'market' | 'buy_limit' | 'sell_limit';
 export type Bias = 'bullish' | 'bearish' | 'consolidating';
 export type Result = 'full_tp' | 'partial_tp' | 'be' | 'partial_sl' | 'full_sl' | 'cancelled';
 export type Outcome = 'win' | 'loss' | 'breakeven' | 'cancelled';
-export type Grade = 'A+' | 'A-' | 'B' | 'C+' | 'C-' | 'F';
+export type Grade = 'A+' | 'A' | 'B' | 'C' | 'F';
 
 export interface SymbolSpec {
   pipSize: number;
@@ -41,6 +41,9 @@ export const RESULTS: Record<Result, string> = {
   full_sl: 'Full SL',
   cancelled: 'Cancelled',
 };
+
+export const DEFAULT_RISK_PERCENT = 1;
+export const TARGET_RR = 2;
 
 export const LOT_QUICK_PICKS = [0.67, 0.8, 1, 1.25, 1.33];
 
@@ -150,18 +153,12 @@ export const CHECKS = {
 export type CheckKey = keyof typeof CHECKS;
 export type Checks = Record<CheckKey, boolean>;
 
-export function autoChecks({ rr, killzone }: { rr: number | null; killzone: string | null }) {
-  return {
-    check_rr: rr != null && rr >= 2,
-    check_killzone: !!killzone && killzone.trim() !== '',
-  };
-}
+export const GRADES: Grade[] = ['A+', 'A', 'B', 'C', 'F'];
 
-const GRADES: Grade[] = ['A+', 'A-', 'B', 'C+', 'C-', 'F'];
-
+/** Unchecked count to grade: 0 A+, 1 A, 2 B, 3 C, 4 or 5 F. */
 export function ratingFor(checks: Checks): Grade {
   const unchecked = (Object.keys(CHECKS) as CheckKey[]).filter((k) => !checks[k]).length;
-  return GRADES[unchecked];
+  return GRADES[Math.min(unchecked, GRADES.length - 1)];
 }
 
 export function missedChecks(checks: Checks): string[] {
@@ -194,4 +191,16 @@ export function rFromResult(result: Result, rr: number | null): number | null {
     default:
       return null;
   }
+}
+
+/** SL distance in price dollars that risks `riskPercent` of `balance` at `lots`. */
+export function slDistanceForRisk(
+  balance: number,
+  riskPercent: number,
+  lots: number,
+  symbol = DEFAULT_SYMBOL,
+): number | null {
+  if (!(balance > 0) || !(riskPercent > 0) || !(lots > 0)) return null;
+  const spec = specFor(symbol);
+  return round((balance * riskPercent) / 100 / (lots * spec.contractSize), spec.digits);
 }

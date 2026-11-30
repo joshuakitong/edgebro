@@ -39,9 +39,9 @@ export function ReviewPage() {
     <>
       <PageHeader title="AI review" />
       <p className="mb-6 max-w-2xl text-muted">
-        Claude reads the trades in a period — checklist misses, mistakes, emotions, journals and
-        check-ins — and points out what keeps repeating, what you may not be seeing, and one thing
-        to focus on next. It never gives trade calls.
+        Claude reads the trades in a period (checklist misses, mistakes, emotions, journals and
+        check-ins) and points out what keeps repeating, what you may not be seeing, and one thing to
+        focus on next. It never gives trade calls.
       </p>
 
       <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">

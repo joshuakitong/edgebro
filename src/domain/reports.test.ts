@@ -52,7 +52,7 @@ describe('reports', () => {
       result: 'full_sl',
       r_multiple: -1,
       pnl: -1000,
-      rating: 'C+',
+      rating: 'C',
       checks: { ...all, check_poi: false },
     }),
     t({ result: 'cancelled', r_multiple: null, pnl: null, fees: null }),

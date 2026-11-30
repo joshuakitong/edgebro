@@ -35,7 +35,7 @@ const RESULT_VALUES: ResultFilter[] = [
   'full_sl',
   'cancelled',
 ];
-const GRADE_VALUES: Grade[] = ['A+', 'A-', 'B', 'C+', 'C-', 'F'];
+const GRADE_VALUES: Grade[] = ['A+', 'A', 'B', 'C', 'F'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const list = <T extends string>(raw: string | null, allowed: T[]): T[] =>

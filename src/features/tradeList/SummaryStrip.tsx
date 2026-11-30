@@ -10,7 +10,7 @@ export function SummaryStrip({ s }: { s: Summary }) {
       <Metric label="Trades" value={s.count} sub={`${s.open} open · ${s.cancelled} cancelled`} />
       <Metric
         label="Win rate"
-        value={s.winRate != null ? `${s.winRate}%` : '—'}
+        value={s.winRate != null ? `${s.winRate}%` : '-'}
         sub={`${s.wins}W · ${s.losses}L · ${s.breakeven} BE`}
       />
       <Metric
@@ -27,16 +27,16 @@ export function SummaryStrip({ s }: { s: Summary }) {
         value={
           <>
             <span className="text-profit">
-              {s.avgWinR != null ? formatSigned(s.avgWinR, 2, 'R') : '—'}
+              {s.avgWinR != null ? formatSigned(s.avgWinR, 2, 'R') : '-'}
             </span>
             <span className="text-muted"> / </span>
             <span className="text-loss">
-              {s.avgLossR != null ? formatSigned(s.avgLossR, 2, 'R') : '—'}
+              {s.avgLossR != null ? formatSigned(s.avgLossR, 2, 'R') : '-'}
             </span>
           </>
         }
       />
-      <Metric label="Profit factor" value={s.profitFactor ?? '—'} />
+      <Metric label="Profit factor" value={s.profitFactor ?? '-'} />
     </Card>
   );
 }

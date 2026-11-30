@@ -1,201 +1,90 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
-import {
-  useDeleteScreenshot,
-  useScreenshots,
-  useSetScreenshotTimeframe,
-  useUploadScreenshot,
-  type Screenshot,
-} from '../../data/screenshots';
-import type { TradingDay } from '../../data/types';
+import { useRef, useState, type DragEvent } from 'react';
 import { cn } from '../../ui/cn';
 import { Select } from '../../ui/fields';
 import { Spinner } from '../../ui/Spinner';
 import { Section } from '../trades/TradeForm';
 import { ChartViewer } from './ChartViewer';
-import { imageFromClipboard, pasteTarget, slotLabel, SLOTS, type Slot } from './image';
+import { SLOTS, type Slot } from './image';
+import type { Charts } from './useCharts';
 
 const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', 'D', 'W'];
-
-export function ChartSlots({ tradeId, day }: { tradeId: string | null; day: TradingDay }) {
-  if (!tradeId) {
-    return (
-      <Section title="Charts">
-        <p className="text-muted">
-          Add the trade first, then paste or drop your HTF, MTF, LTF and outcome charts here.
-        </p>
-      </Section>
-    );
-  }
-  return <Slots tradeId={tradeId} day={day} />;
-}
-
-function Slots({ tradeId, day }: { tradeId: string; day: TradingDay }) {
-  const shots = useScreenshots(tradeId);
-  const upload = useUploadScreenshot(tradeId);
-  const setTf = useSetScreenshotTimeframe(tradeId);
-  const [focused, setFocused] = useState<Slot | null>(null);
-  const [hovered, setHovered] = useState<Slot | null>(null);
-  const [busy, setBusy] = useState<Slot | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<Slot | null>(null);
-  const [outcomeTf, setOutcomeTf] = useState('15m');
-  const bySlot = new Map((shots.data ?? []).map((s) => [s.slot, s]));
-  const state = useRef({ focused, hovered, bySlot });
-  useEffect(() => {
-    state.current = { focused, hovered, bySlot };
-  });
-
-  async function put(slot: Slot, file: Blob) {
-    setError(null);
-    setBusy(slot);
-    try {
-      const existing = state.current.bySlot.get(slot);
-      const timeframe =
-        slot === 'outcome' ? (existing?.timeframe ?? outcomeTf) : day[`${slot}_tf` as const];
-      await upload.mutateAsync({ slot, file, timeframe, replacing: existing?.storage_path });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-  const putRef = useRef(put);
-  useEffect(() => {
-    putRef.current = put;
-  });
-
-  useEffect(() => {
-    function onPaste(e: ClipboardEvent) {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
-      const file = imageFromClipboard(e.clipboardData);
-      if (!file) return;
-      const { focused, hovered, bySlot } = state.current;
-      const slot = pasteTarget(focused, hovered, new Set(bySlot.keys()));
-      if (!slot) return;
-      e.preventDefault();
-      void putRef.current(slot, file);
-    }
-    document.addEventListener('paste', onPaste);
-    return () => document.removeEventListener('paste', onPaste);
-  }, []);
-
-  const filled = SLOTS.filter((s) => bySlot.get(s)?.url);
+export function ChartSection({
+  charts,
+  slots,
+  title,
+}: {
+  charts: Charts;
+  slots: Slot[];
+  title: string;
+}) {
+  const isOutcome = slots.includes('outcome');
+  const filled = SLOTS.filter((s) => charts.bySlot.get(s)?.url);
 
   return (
     <Section
-      title="Charts"
+      title={title}
       aside={
         <span className="hidden text-xs text-muted sm:block">Click a slot, then Ctrl/⌘+V</span>
       }
     >
-      <div className="grid grid-cols-3 gap-2">
-        {(['htf', 'mtf', 'ltf'] as const).map((slot) => (
-          <SlotTile
-            key={slot}
-            slot={slot}
-            label={slotLabel(slot, day)}
-            shot={bySlot.get(slot)}
-            busy={busy === slot}
-            focused={focused === slot}
-            onFocus={setFocused}
-            onHover={setHovered}
-            onFile={(f) => void put(slot, f)}
-            onOpen={() => setViewing(slot)}
-            tradeId={tradeId}
-          />
-        ))}
-      </div>
-      <div className="flex flex-col gap-2">
+      {isOutcome && (
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-muted">Outcome timeframe</span>
           <Select
             aria-label="Outcome timeframe"
             className="h-8 w-20"
-            value={bySlot.get('outcome')?.timeframe ?? outcomeTf}
-            onChange={(e) => {
-              const shot = bySlot.get('outcome');
-              if (shot) setTf.mutate({ id: shot.id, timeframe: e.target.value });
-              else setOutcomeTf(e.target.value);
-            }}
+            value={charts.timeframeFor('outcome') ?? '15m'}
+            onChange={(e) => void charts.setOutcomeTf(e.target.value)}
           >
             {TIMEFRAMES.map((tf) => (
               <option key={tf}>{tf}</option>
             ))}
           </Select>
         </div>
-        <SlotTile
-          slot="outcome"
-          label={`Outcome · ${bySlot.get('outcome')?.timeframe ?? outcomeTf}`}
-          shot={bySlot.get('outcome')}
-          busy={busy === 'outcome'}
-          focused={focused === 'outcome'}
-          onFocus={setFocused}
-          onHover={setHovered}
-          onFile={(f) => void put('outcome', f)}
-          onOpen={() => setViewing('outcome')}
-          tradeId={tradeId}
-          wide
-        />
+      )}
+      <div className={cn('grid gap-2', !isOutcome && 'grid-cols-3')}>
+        {slots.map((slot) => (
+          <SlotTile key={slot} slot={slot} charts={charts} wide={slot === 'outcome'} />
+        ))}
       </div>
-      {error && <p className="text-sm text-loss">{error}</p>}
-      {viewing && (
+      {charts.error && slots.includes(charts.error.slot) && (
+        <p className="text-sm text-loss">{charts.error.message}</p>
+      )}
+      {charts.viewing && slots.includes(charts.viewing) && (
         <ChartViewer
           shots={filled.map((s) => ({
             slot: s,
-            label:
-              s === 'outcome' ? `Outcome · ${bySlot.get(s)?.timeframe ?? ''}` : slotLabel(s, day),
-            url: bySlot.get(s)!.url!,
+            label: charts.label(s),
+            url: charts.bySlot.get(s)!.url!,
           }))}
-          start={viewing}
-          onClose={() => setViewing(null)}
+          start={charts.viewing}
+          onClose={() => charts.setViewing(null)}
         />
       )}
     </Section>
   );
 }
 
-function SlotTile({
-  slot,
-  label,
-  shot,
-  busy,
-  focused,
-  onFocus,
-  onHover,
-  onFile,
-  onOpen,
-  tradeId,
-  wide = false,
-}: {
-  slot: Slot;
-  label: string;
-  shot: Screenshot | undefined;
-  busy: boolean;
-  focused: boolean;
-  onFocus: (s: Slot | null) => void;
-  onHover: (s: Slot | null) => void;
-  onFile: (f: File) => void;
-  onOpen: () => void;
-  tradeId: string;
-  wide?: boolean;
-}) {
+function SlotTile({ slot, charts, wide }: { slot: Slot; charts: Charts; wide: boolean }) {
   const input = useRef<HTMLInputElement>(null);
-  const remove = useDeleteScreenshot(tradeId);
   const [over, setOver] = useState(false);
+  const shot = charts.bySlot.get(slot);
+  const label = charts.label(slot);
+  const busy = charts.busy === slot;
+  const focused = charts.focused === slot;
 
   function drop(e: DragEvent) {
     e.preventDefault();
     setOver(false);
     const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
-    if (file) onFile(file);
+    if (file) void charts.put(slot, file);
   }
 
   return (
     <div
       className="group flex min-w-0 flex-col gap-1"
-      onMouseEnter={() => onHover(slot)}
-      onMouseLeave={() => onHover(null)}
+      onMouseEnter={() => charts.setHovered(slot)}
+      onMouseLeave={() => charts.setHovered(null)}
     >
       <div className="flex items-center justify-between gap-1">
         <span className="truncate text-xs text-muted">{label}</span>
@@ -212,7 +101,7 @@ function SlotTile({
               type="button"
               className="rounded px-1 text-xs text-muted hover:text-loss"
               onClick={() => {
-                if (window.confirm('Remove this chart?')) remove.mutate(shot);
+                if (window.confirm('Remove this chart?')) void charts.remove(slot);
               }}
             >
               Remove
@@ -223,9 +112,9 @@ function SlotTile({
       <button
         type="button"
         aria-label={shot ? `Open ${label} chart` : `Add ${label} chart`}
-        onFocus={() => onFocus(slot)}
-        onBlur={() => onFocus(null)}
-        onClick={() => (shot?.url ? onOpen() : input.current?.click())}
+        onFocus={() => charts.setFocused(slot)}
+        onBlur={() => charts.setFocused(null)}
+        onClick={() => (shot?.url ? charts.setViewing(slot) : input.current?.click())}
         onDragOver={(e) => {
           e.preventDefault();
           setOver(true);
@@ -256,7 +145,7 @@ function SlotTile({
         hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) onFile(f);
+          if (f) void charts.put(slot, f);
           e.target.value = '';
         }}
       />

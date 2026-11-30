@@ -21,7 +21,8 @@ export function SettingsPage() {
       ) : tags.isError ? (
         <ErrorState error={tags.error} onRetry={() => void tags.refetch()} />
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        // Masonry columns: each card sits right under the one above it, whatever their heights.
+        <div className="gap-4 lg:columns-2">
           {(Object.keys(TAG_KINDS) as TagKind[]).map((kind) => (
             <TagKindCard key={kind} kind={kind} tags={tagsOfKind(tags.data, kind, true)} />
           ))}
@@ -44,7 +45,7 @@ function TagKindCard({ kind, tags }: { kind: TagKind; tags: Tag[] }) {
   }
 
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className="mb-4 flex break-inside-avoid flex-col gap-3">
       <h2 className="font-semibold">{TAG_KINDS[kind]}</h2>
       <ul className="flex flex-col">
         {active.map((t) => (

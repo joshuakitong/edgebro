@@ -28,3 +28,6 @@ blob-report
 *.njsproj
 *.sln
 *.sw?
+
+# Supabase CLI link state
+supabase/.temp/

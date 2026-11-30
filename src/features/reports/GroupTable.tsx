@@ -38,7 +38,7 @@ export function GroupTable({
                   </td>
                   <td className="px-2 py-2 text-right text-muted num">{r.trades}</td>
                   <td className="px-2 py-2 text-right num">
-                    {r.winRate != null ? `${r.winRate}%` : '—'}
+                    {r.winRate != null ? `${r.winRate}%` : '-'}
                   </td>
                   <td className="px-4 py-2 sm:px-5">
                     <div className="flex items-center gap-2">

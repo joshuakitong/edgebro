@@ -18,7 +18,7 @@ const trade = (o: Partial<ReviewTrade>): ReviewTrade => ({
   sl: 4010,
   tp: 3980,
   lot_size: 1,
-  rating: 'A-',
+  rating: 'A',
   killzone: 'NY open',
   poi_type: 'FVG',
   followed_plan: false,
@@ -50,7 +50,7 @@ describe('buildReviewInput', () => {
     });
     expect(text).toContain('Period: 2026-11-01 to today · live trades · 1 trades');
     expect(text).toContain(
-      '#1 2026-11-12 8:32 AM NY · sell market · result full_sl (-1R) · rating A- · killzone NY open · POI FVG',
+      '#1 2026-11-12 8:32 AM NY · sell market · result full_sl (-1R) · rating A · killzone NY open · POI FVG',
     );
     expect(text).toContain('missed checks: High-probability POI');
     expect(text).toContain('tags: Chased price');
