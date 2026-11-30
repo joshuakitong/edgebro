@@ -26,9 +26,9 @@ export interface Account {
 
 export const TAG_KINDS = {
   emotion: 'Emotions',
-  confluence: 'Confluences',
+  confluence: 'Entry Model',
   poi_type: 'POI types',
-  secondary_poi: 'Secondary POI',
+  secondary_poi: 'Confluences',
   killzone: 'Killzones',
   mistake: 'Mistakes',
 } as const;

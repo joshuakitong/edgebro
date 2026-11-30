@@ -38,7 +38,7 @@ describe('draftFromKeep', () => {
     expect(draft.killzone).toBe('NY open');
     expect(draft.poiType).toBe('FVG');
     expect(draft.secondaryPoiIds).toEqual([]);
-    expect(draft.notes).toBe('Secondary POI: FGZ 0.618');
+    expect(draft.notes).toBe('Confluence: FGZ 0.618');
   });
 
   it('auto-grades from the Keep fields (bias aligned, killzone, RR 2)', () => {
