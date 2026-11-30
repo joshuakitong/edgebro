@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { useAccounts } from '../../data/accounts';
+import { useAccounts, useScopedAccounts } from '../../data/accounts';
 import { useScope } from '../../lib/scope';
 import { useReportTrades, type ReportFilters } from '../../data/reports';
 import { useTags } from '../../data/tags';
@@ -47,9 +47,10 @@ export function ReportsPage() {
   const custom = { from: params.get('from'), to: params.get('to') };
   const range = period === 'custom' ? custom : periodRange(period, today);
   const [scope, setScope] = useScope();
+  const scoped = useScopedAccounts();
   const filters: ReportFilters = {
     mode: scope.mode,
-    account: scope.account,
+    account: scoped.account,
     ...range,
   };
   const trades = useReportTrades(filters);
@@ -89,7 +90,7 @@ export function ReportsPage() {
           onChange={(e) => setScope({ account: e.target.value || null })}
         >
           <option value="">All accounts</option>
-          {(accounts.data ?? []).map((a) => (
+          {scoped.options.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>
