@@ -6,7 +6,7 @@ import { useLatestEntryAccountId, useOpenDay } from '../../data/tradingDays';
 import { todayPH } from '../../domain/time';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
-import { Checkbox, Field, Input, Select } from '../../ui/fields';
+import { Field, Input, Select } from '../../ui/fields';
 
 export function NewEntryDialog({
   open,
@@ -86,14 +86,6 @@ function NewEntryForm({
           </Select>
         )}
       </Field>
-      <Checkbox
-        label="Is this a backtest trade?"
-        checked={backtest}
-        disabled
-        readOnly
-        title="Set by the account type: backtest accounts hold backtests, every other account live trades."
-      />
-      <p className="-mt-2 text-xs text-muted">Follows the account type.</p>
       <Field
         label={backtest ? 'Backtest date' : 'Date'}
         hint={backtest ? 'The day the setup happened on the chart.' : 'Philippine time.'}

@@ -465,21 +465,29 @@ function JournalSection({
     );
   }
   return (
-    <Section title="Post-trade journal">
-      <Textarea
-        aria-label="Post-trade journal"
-        placeholder="How it played out."
-        value={draft.postJournal}
-        onChange={(e) => set({ postJournal: e.target.value })}
-        className="min-h-24"
-      />
+    <Section title="Post-trade">
+      <Field label="Journal">
+        {(id) => (
+          <Textarea
+            id={id}
+            placeholder="How it played out."
+            value={draft.postJournal}
+            onChange={(e) => set({ postJournal: e.target.value })}
+            className="min-h-24"
+          />
+        )}
+      </Field>
       {!isBacktest && (
-        <TagPicker
-          kind="emotion"
-          label="Post-trade emotions"
-          selected={draft.postEmotionIds}
-          onChange={(ids) => set({ postEmotionIds: ids })}
-        />
+        <Field label="Emotions">
+          {() => (
+            <TagPicker
+              kind="emotion"
+              label="Post-trade emotions"
+              selected={draft.postEmotionIds}
+              onChange={(ids) => set({ postEmotionIds: ids })}
+            />
+          )}
+        </Field>
       )}
     </Section>
   );

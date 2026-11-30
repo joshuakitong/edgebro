@@ -43,6 +43,22 @@ export function useLatestEntryAccountId() {
   });
 }
 
+/** Date of the newest trading day in a mode (and account), for jumping the calendar to it. */
+export function useLatestDayDate(isBacktest: boolean, accountId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['trading_days', 'latest-date', { isBacktest, accountId }],
+    enabled,
+    queryFn: async () => {
+      let q = supabase.from('trading_days').select('date').eq('is_backtest', isBacktest);
+      if (accountId) q = q.eq('account_id', accountId);
+      const rows = unwrap(await q.order('date', { ascending: false }).limit(1)) as {
+        date: string;
+      }[];
+      return rows[0]?.date ?? null;
+    },
+  });
+}
+
 export function useOpenDay() {
   const qc = useQueryClient();
   return useMutation({

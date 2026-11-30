@@ -49,3 +49,7 @@ Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_im
   otherwise). The trade form's "Entries and exits" reads "Entry and exits".
 - **Pre-trade card:** "Pre-trade journal" is now "Pre-trade" with three labelled parts: Notes (moved
   from Review), Journal and Emotions.
+- **New entry** no longer shows the backtest box at all; the account decides.
+- **Post-trade card:** "Post-trade journal" is now "Post-trade" with labelled Journal and Emotions.
+- **Calendar in Backtest** opens on the month of the newest backtest entry (for the selected
+  account) when no month is chosen; Today still jumps to the current month.

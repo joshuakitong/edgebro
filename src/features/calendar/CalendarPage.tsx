@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useScopedAccounts } from '../../data/accounts';
 import { useScope } from '../../lib/scope';
-import { useCalendarDays } from '../../data/tradingDays';
+import { useCalendarDays, useLatestDayDate } from '../../data/tradingDays';
 import { summarize } from '../../domain/stats';
 import { todayPH } from '../../domain/time';
 import { formatMoney, formatSigned } from '../../lib/format';
@@ -36,11 +36,14 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export function CalendarPage() {
   const [params, setParams] = useSearchParams();
   const today = todayPH();
-  const { year, month } = parseMonth(params.get('month'), today);
   const [scope, setScope] = useScope();
   const mode = scope.mode;
   const metric = params.get('metric') === 'usd' ? 'usd' : 'r';
   const { options: accountOptions, account } = useScopedAccounts();
+  // Backtests sit on past dates, so without a chosen month they open on the newest entry's month.
+  const latest = useLatestDayDate(true, account, mode === 'backtest' && !params.get('month'));
+  const fallbackMonth = mode === 'backtest' ? (latest.data?.slice(0, 7) ?? null) : null;
+  const { year, month } = parseMonth(params.get('month') ?? fallbackMonth, today);
   const weeks = useMemo(() => monthGrid(year, month), [year, month]);
   const range = { from: weeks[0][0].date, to: weeks.at(-1)!.at(-1)!.date };
   const days = useCalendarDays(range, mode === 'backtest', account);
@@ -103,7 +106,7 @@ export function CalendarPage() {
             ›
           </Button>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => update({ month: null })}>
+        <Button variant="ghost" size="sm" onClick={() => update({ month: today.slice(0, 7) })}>
           Today
         </Button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
