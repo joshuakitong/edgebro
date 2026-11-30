@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { useAccounts } from '../../data/accounts';
+import { accountsForMode, useAccounts } from '../../data/accounts';
 import { pickDefaultAccountId } from '../../data/defaultAccount';
 import { useLatestEntryAccountId, useOpenDay } from '../../data/tradingDays';
 import { todayPH } from '../../domain/time';
@@ -35,13 +35,16 @@ function NewEntryForm({
   const latest = useLatestEntryAccountId();
   const openDay = useOpenDay();
   const navigate = useNavigate();
-  const active = (accounts.data ?? []).filter((a) => !a.archived);
-  const fallback = pickDefaultAccountId(accounts.data ?? [], latest.data ?? null);
-
   const [accountId, setAccountId] = useState<string | null>(null);
   const [backtest, setBacktest] = useState(defaultBacktest);
   const [date, setDate] = useState(todayPH());
-  const chosen = accountId ?? fallback;
+
+  const unarchived = (accounts.data ?? []).filter((a) => !a.archived);
+  // Backtest entries go on backtest accounts, live entries on every other type.
+  const active = accountsForMode(unarchived, backtest ? 'backtest' : 'live');
+  const fallback = pickDefaultAccountId(accounts.data ?? [], latest.data ?? null);
+  const pick = (id: string | null) => (id && active.some((a) => a.id === id) ? id : null);
+  const chosen = pick(accountId) ?? pick(fallback) ?? active[0]?.id ?? null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -51,7 +54,7 @@ function NewEntryForm({
     navigate(`/days/${day.id}`);
   }
 
-  if (accounts.isSuccess && active.length === 0) {
+  if (accounts.isSuccess && unarchived.length === 0) {
     return (
       <div className="flex flex-col gap-4">
         <p className="text-muted">Add an account first. Every entry belongs to one.</p>
@@ -69,9 +72,21 @@ function NewEntryForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <Field label="Account">
+      <Field
+        label="Account"
+        error={
+          accounts.isSuccess && active.length === 0
+            ? `No ${backtest ? 'backtest' : 'live'} accounts yet. Add one under Accounts.`
+            : null
+        }
+      >
         {(id) => (
-          <Select id={id} value={chosen ?? ''} onChange={(e) => setAccountId(e.target.value)}>
+          <Select
+            id={id}
+            value={chosen ?? ''}
+            disabled={active.length === 0}
+            onChange={(e) => setAccountId(e.target.value)}
+          >
             {active.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}

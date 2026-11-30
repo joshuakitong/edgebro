@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useAccounts } from '../../data/accounts';
+import { useScopedAccounts } from '../../data/accounts';
 import { useScope } from '../../lib/scope';
 import { useCalendarDays } from '../../data/tradingDays';
 import { summarize } from '../../domain/stats';
@@ -31,7 +31,7 @@ const TONE: Record<DayTone, string> = {
   muted: 'bg-surface border-border',
 };
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function CalendarPage() {
   const [params, setParams] = useSearchParams();
@@ -40,11 +40,10 @@ export function CalendarPage() {
   const [scope, setScope] = useScope();
   const mode = scope.mode;
   const metric = params.get('metric') === 'usd' ? 'usd' : 'r';
-  const account = scope.account;
+  const { options: accountOptions, account } = useScopedAccounts();
   const weeks = useMemo(() => monthGrid(year, month), [year, month]);
   const range = { from: weeks[0][0].date, to: weeks.at(-1)!.at(-1)!.date };
   const days = useCalendarDays(range, mode === 'backtest', account);
-  const accounts = useAccounts();
 
   const aggs = useMemo(() => aggregateDays(days.data ?? []), [days.data]);
   const monthSummary = useMemo(
@@ -115,7 +114,7 @@ export function CalendarPage() {
             onChange={(e) => setScope({ account: e.target.value || null })}
           >
             <option value="">All accounts</option>
-            {(accounts.data ?? []).map((a) => (
+            {accountOptions.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
@@ -166,14 +165,14 @@ export function CalendarPage() {
             </Card>
             {/* Weekly totals: a separate table beside the month, its rows lined up with the weeks. */}
             <Card flush className="hidden overflow-hidden lg:block">
-              <div className="border-b border-border px-2 py-2 text-right text-xs text-muted">
+              <div className="border-b border-border px-2 py-2 text-center text-xs text-muted">
                 Week
               </div>
               {weeks.map((week) => {
                 const total = weekTotal(week, aggs);
                 return (
                   <div key={week[0].date} className="p-1">
-                    <div className="flex min-h-24 flex-col items-end justify-center rounded-md border border-text/10 p-2 text-right">
+                    <div className="flex min-h-24 flex-col items-center justify-center rounded-md border border-text/10 p-2 text-center">
                       {total.count > 0 ? (
                         <>
                           <Value metric={metric} r={total.r} pnl={total.pnl} />

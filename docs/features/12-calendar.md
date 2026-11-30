@@ -9,7 +9,7 @@ weekly totals and the month's stats underneath.
 
 ## Acceptance criteria
 
-1. `/calendar` shows a Monday-first month grid with ‹ › and Today, plus Live / Backtest
+1. `/calendar` shows a Sunday-first month grid (Monday-first until 2026-12-01) with ‹ › and Today, plus Live / Backtest
    (never mixed), account filter and an R / $ switch. All of it is in the URL.
 2. A day with trades shows its total R (or net $) and trade count, tinted green (net positive),
    red (net negative), grey (breakeven) or plain (only cancelled or open trades).
