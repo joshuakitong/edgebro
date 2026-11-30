@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useScope } from '../../lib/scope';
+import { useScopedAccounts } from '../../data/accounts';
 import { useTradingDays } from '../../data/tradingDays';
 import type { TradingDay } from '../../data/types';
 import { formatDay, groupByMonth } from '../../domain/time';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
+import { Select } from '../../ui/fields';
 import { Segmented } from '../../ui/Segmented';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../ui/states';
 import { BiasBadge } from './BiasPicker';
@@ -16,7 +18,8 @@ type View = 'live' | 'backtest';
 export function JournalPage() {
   const [scope, setScope] = useScope();
   const view: View = scope.mode;
-  const days = useTradingDays(view === 'backtest');
+  const { options: accountOptions, account } = useScopedAccounts();
+  const days = useTradingDays(view === 'backtest', account);
   const [creating, setCreating] = useState(false);
 
   return (
@@ -25,7 +28,7 @@ export function JournalPage() {
         title="Journal"
         actions={<Button onClick={() => setCreating(true)}>New entry</Button>}
       />
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
         <Segmented
           label="Live or backtest"
           value={view}
@@ -35,6 +38,19 @@ export function JournalPage() {
             { value: 'backtest', label: 'Backtest' },
           ]}
         />
+        <Select
+          aria-label="Account"
+          className="h-9 w-auto"
+          value={account ?? ''}
+          onChange={(e) => setScope({ account: e.target.value || null })}
+        >
+          <option value="">All accounts</option>
+          {accountOptions.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </Select>
       </div>
 
       {days.isPending ? (

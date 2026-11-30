@@ -35,3 +35,11 @@ Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_im
 - Account options follow the mode: Backtest shows only backtest-type accounts, Live every other
   type. A remembered account from the other mode is ignored (shown as "All accounts") but kept
   for when you switch back. The New entry dialog filters by its backtest checkbox.
+- Journal has an account filter too, shared with the other pages.
+- **Live/backtest follows the account type everywhere.** Backtest-type accounts hold backtest
+  entries; every other type holds live ones. The "Is this a backtest trade?" box (New entry) and
+  "These are backtest notes" (Keep import) are read-only and follow the chosen account. Migration
+  `20261203100000_backtest_follows_account.sql` adds a trigger that sets `trading_days.is_backtest`
+  from the account on every insert or account change, blocks switching an account with entries
+  between backtest and live, and moves existing days on the wrong side (unless the account
+  already has a day on that date on the right side; those stay as they are).

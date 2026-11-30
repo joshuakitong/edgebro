@@ -42,7 +42,7 @@ function DayView({ day }: { day: TradingDay }) {
     if (!window.confirm('Delete this day and every trade under it? This cannot be undone.')) return;
     await removeScreenshotFiles({ dayId: day.id });
     await remove.mutateAsync(day.id);
-    navigate(day.is_backtest ? '/?view=backtest' : '/');
+    navigate('/');
   }
 
   const rows = [
@@ -55,10 +55,7 @@ function DayView({ day }: { day: TradingDay }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link
-            to={day.is_backtest ? '/?view=backtest' : '/'}
-            className="text-xs text-muted hover:text-text"
-          >
+          <Link to="/" className="text-xs text-muted hover:text-text">
             ← Journal
           </Link>
           <h1 className="mt-1 text-xl font-semibold">{formatDay(day.date)}</h1>
