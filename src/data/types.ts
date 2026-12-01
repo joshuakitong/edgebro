@@ -85,6 +85,7 @@ export interface Trade {
   tp: number | null;
   trade_bias: Bias | null;
   poi_tf: string | null;
+  outcome_tf: string | null;
   poi_type: string | null;
   poi_note: string | null;
   entry_model: string | null;
