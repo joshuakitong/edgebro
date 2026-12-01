@@ -48,6 +48,7 @@ export interface TradeDraft {
   tp: Level;
   tradeBias: Bias | null;
   poiTf: string;
+  outcomeTf: string;
   poiType: string | null;
   poiNote: string;
   secondaryPoiIds: string[];
@@ -98,6 +99,7 @@ export function newDraft(
     tp: emptyLevel(unit),
     tradeBias: null,
     poiTf: '15m',
+    outcomeTf: '15m',
     poiType: null,
     poiNote: '',
     secondaryPoiIds: [],
@@ -150,6 +152,7 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     tp: { price: str(t.tp), dist: '', unit, source: 'price' },
     tradeBias: t.trade_bias,
     poiTf: t.poi_tf ?? '',
+    outcomeTf: t.outcome_tf ?? '15m',
     poiType: t.poi_type,
     poiNote: t.poi_note ?? '',
     secondaryPoiIds: linked('secondary_poi'),
@@ -377,6 +380,7 @@ export function toColumns(
     tp: x.tp,
     trade_bias: d.tradeBias,
     poi_tf: text(d.poiTf),
+    outcome_tf: text(d.outcomeTf),
     poi_type: d.poiType,
     poi_note: text(d.poiNote),
     entry_model: text(d.entryModel),

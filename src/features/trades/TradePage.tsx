@@ -84,7 +84,9 @@ export function TradeEditor({
   const remove = useDeleteTrade();
   const navigate = useNavigate();
   const derived = useMemo(() => derive(draft, initialSl), [draft, initialSl]);
-  const charts = useCharts(trade?.id ?? null, day);
+  const charts = useCharts(trade?.id ?? null, day, draft.outcomeTf, (outcomeTf) =>
+    set({ outcomeTf }),
+  );
   const dirty = JSON.stringify(draft) !== baseline || charts.staged > 0;
 
   useEffect(() => {
@@ -133,7 +135,9 @@ export function TradeEditor({
       post: links.post,
     });
     setBaseline(JSON.stringify(draft));
-    if (!trade) {
+    if (trade) {
+      await charts.syncOutcomeTf();
+    } else {
       try {
         await charts.flush(id);
       } catch (e) {

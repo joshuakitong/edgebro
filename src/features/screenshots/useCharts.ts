@@ -30,7 +30,12 @@ interface SlotView {
  * One controller for all four slots, so a single paste listener serves both the pre-trade and
  * post-trade chart sections. Without a trade id, charts are held in the browser until `flush`.
  */
-export function useCharts(tradeId: string | null, day: TradingDay) {
+export function useCharts(
+  tradeId: string | null,
+  day: TradingDay,
+  outcomeTf: string,
+  onOutcomeTf: (tf: string) => void,
+) {
   const qc = useQueryClient();
   const shots = useScreenshots(tradeId ?? undefined);
   const [staged, setStaged] = useState<Map<Slot, Staged>>(new Map());
@@ -39,17 +44,15 @@ export function useCharts(tradeId: string | null, day: TradingDay) {
   const [busy, setBusy] = useState<Slot | null>(null);
   const [error, setError] = useState<{ slot: Slot; message: string } | null>(null);
   const [viewing, setViewing] = useState<Slot | null>(null);
-  const [outcomeTf, setOutcomeTfState] = useState('15m');
 
   const bySlot = new Map<Slot, SlotView>();
   for (const s of shots.data ?? [])
     bySlot.set(s.slot, { url: s.url, timeframe: s.timeframe, saved: s });
   for (const [slot, s] of staged) bySlot.set(slot, { url: s.url, timeframe: s.timeframe });
 
+  // The outcome timeframe is a trade field (saved with the trade); plan slots follow the day.
   const timeframeFor = (slot: Slot) =>
-    slot === 'outcome'
-      ? (bySlot.get('outcome')?.timeframe ?? outcomeTf)
-      : day[`${slot}_tf` as const];
+    slot === 'outcome' ? outcomeTf : day[`${slot}_tf` as const];
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['screenshots', tradeId] });
 
@@ -98,25 +101,19 @@ export function useCharts(tradeId: string | null, day: TradingDay) {
     });
   }
 
-  async function setOutcomeTf(tf: string) {
-    setOutcomeTfState(tf);
-    const saved = bySlot.get('outcome')?.saved;
-    if (saved) {
-      await setScreenshotTimeframe(saved.id, tf);
-      await refresh();
-    } else {
-      setStaged((m) => {
-        const s = m.get('outcome');
-        return s ? new Map(m).set('outcome', { ...s, timeframe: tf }) : m;
-      });
-    }
-  }
-
   /** Uploads the charts picked before the trade existed. */
   async function flush(newTradeId: string) {
     for (const [slot, s] of staged) {
-      await uploadScreenshot(newTradeId, { slot, file: s.file, timeframe: s.timeframe });
+      await uploadScreenshot(newTradeId, { slot, file: s.file, timeframe: timeframeFor(slot) });
     }
+  }
+
+  /** After the trade is saved, the outcome chart's own record follows the trade's timeframe. */
+  async function syncOutcomeTf() {
+    const saved = bySlot.get('outcome')?.saved;
+    if (!saved || saved.timeframe === outcomeTf) return;
+    await setScreenshotTimeframe(saved.id, outcomeTf);
+    await refresh();
   }
 
   // The paste listener and unmount cleanup read the latest state through a ref.
@@ -161,7 +158,8 @@ export function useCharts(tradeId: string | null, day: TradingDay) {
     setFocused,
     setHovered,
     setViewing,
-    setOutcomeTf,
+    setOutcomeTf: onOutcomeTf,
+    syncOutcomeTf,
     timeframeFor,
   };
 }
