@@ -7,6 +7,7 @@ import {
   levelPriceText,
   linkIds,
   newDraft,
+  resultFill,
   sizeLevels,
   switchUnit,
   toColumns,
@@ -276,5 +277,27 @@ describe('links', () => {
       ['calm'],
     ]);
     expect(d.openedTime).toBe('21:30');
+  });
+});
+
+describe('resultFill', () => {
+  const sell = draft({
+    orderType: 'sell_limit',
+    entry: '4000',
+    lot: '1',
+    sl: { price: '4010', dist: '', unit: '$', source: 'price' },
+    tp: { price: '3980', dist: '', unit: '$', source: 'price' },
+  });
+
+  it('fills exit and P&L from the order for Full TP, Full SL and BE', () => {
+    expect(resultFill(sell, 'full_tp')).toMatchObject({ exitPrice: '3980', pnl: '2000' });
+    expect(resultFill(sell, 'full_sl')).toMatchObject({ exitPrice: '4010', pnl: '-1000' });
+    expect(resultFill(sell, 'be')).toMatchObject({ exitPrice: '4000', pnl: '0' });
+    expect(derive({ ...sell, ...resultFill(sell, 'full_tp') }).r).toBe(2);
+  });
+
+  it('leaves the fields alone for other results or a missing level', () => {
+    expect(resultFill(sell, 'partial_tp')).toEqual({ result: 'partial_tp' });
+    expect(resultFill(draft({ entry: '4000' }), 'full_tp')).toEqual({ result: 'full_tp' });
   });
 });

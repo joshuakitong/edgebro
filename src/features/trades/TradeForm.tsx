@@ -22,7 +22,7 @@ import { BiasPicker } from '../journal/BiasPicker';
 import { TagPicker } from '../tags/TagPicker';
 import { LevelInput } from './LevelInput';
 import { GradeBadge } from './TradeBadges';
-import { sizeLevels, type Derived, type DistUnit, type TradeDraft } from './tradeDraft';
+import { resultFill, sizeLevels, type Derived, type DistUnit, type TradeDraft } from './tradeDraft';
 import { RESULT_TONE, rTone } from './tradeStyle';
 
 const POI_TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', 'D', 'W'];
@@ -500,7 +500,7 @@ function OutcomeSection({ draft, set, derived, dayDate }: TradeFormProps) {
             key={r}
             tone={RESULT_TONE[r]}
             selected={draft.result === r}
-            onClick={() => set({ result: draft.result === r ? null : r })}
+            onClick={() => set(resultFill(draft, draft.result === r ? null : r))}
           >
             {RESULTS[r]}
           </Chip>
@@ -648,13 +648,13 @@ function ReviewSection({ draft, set }: TradeFormProps) {
         checked={draft.followedPlan === true}
         onChange={(e) => set({ followedPlan: e.target.checked })}
       />
-      <Field label="Trade management" hint="e.g. SL to BE after 1R, set and forget.">
-        {(id) => (
-          <Textarea
-            id={id}
-            value={draft.tradeManagement}
-            onChange={(e) => set({ tradeManagement: e.target.value })}
-            className="min-h-16"
+      <Field label="Trade management">
+        {() => (
+          <TagPicker
+            kind="management"
+            label="Trade management"
+            selected={draft.managementIds}
+            onChange={(ids) => set({ managementIds: ids })}
           />
         )}
       </Field>

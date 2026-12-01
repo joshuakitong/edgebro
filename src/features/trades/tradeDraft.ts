@@ -75,7 +75,7 @@ export interface TradeDraft {
   rOverride: string;
   mistakeIds: string[];
   followedPlan: boolean | null;
-  tradeManagement: string;
+  managementIds: string[];
   notes: string;
 }
 
@@ -125,7 +125,7 @@ export function newDraft(
     rOverride: '',
     mistakeIds: [],
     followedPlan: null,
-    tradeManagement: '',
+    managementIds: [],
     notes: '',
   };
 }
@@ -177,7 +177,7 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     rOverride: '',
     mistakeIds: linked('mistake'),
     followedPlan: t.followed_plan,
-    tradeManagement: t.trade_management ?? '',
+    managementIds: linked('management'),
     notes: t.notes ?? '',
   };
 }
@@ -361,7 +361,7 @@ export function toColumns(
   d: TradeDraft,
   day: Pick<TradingDay, 'id' | 'date'>,
   initialSl: number | null = null,
-): Omit<TradeColumns, 'mt5_position_id' | 'is_imported'> {
+): Omit<TradeColumns, 'mt5_position_id' | 'is_imported' | 'trade_management'> {
   const x = derive(d, initialSl);
   if (!x.direction) throw new Error('Trade has no direction');
   const filled = x.filled;
@@ -382,7 +382,6 @@ export function toColumns(
     entry_model: text(d.entryModel),
     entries_exits: text(d.entriesExits),
     killzone: d.killzone,
-    trade_management: text(d.tradeManagement),
     notes: text(d.notes),
     pre_journal: text(d.preJournal),
     post_journal: text(d.postJournal),
@@ -403,8 +402,31 @@ export function toColumns(
 
 export function linkIds(d: TradeDraft, isBacktest: boolean) {
   return {
-    tagIds: [...d.secondaryPoiIds, ...d.confluenceIds, ...d.mistakeIds],
+    tagIds: [...d.secondaryPoiIds, ...d.confluenceIds, ...d.mistakeIds, ...d.managementIds],
     pre: isBacktest ? [] : d.preEmotionIds,
     post: isBacktest ? [] : d.postEmotionIds,
+  };
+}
+
+/**
+ * Picking Full TP, Full SL or BE fills the exit price (TP, SL or entry) and the P&L those imply
+ * from the Order fields. R follows from the exit on its own. Other results change nothing.
+ */
+export function resultFill(d: TradeDraft, result: Result | null): Partial<TradeDraft> {
+  const x = derive(d);
+  const exit =
+    result === 'full_tp' ? x.tp : result === 'full_sl' ? x.sl : result === 'be' ? x.entry : null;
+  if (exit == null) return { result };
+  const pnl =
+    result === 'be'
+      ? 0
+      : x.entry != null && x.lot != null && x.direction
+        ? estimatePnl(x.entry, exit, x.lot, x.direction, d.symbol)
+        : null;
+  return {
+    result,
+    exitPrice: String(exit),
+    rOverride: '',
+    ...(pnl != null ? { pnl: String(pnl) } : {}),
   };
 }

@@ -53,3 +53,8 @@ Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_im
 - **Post-trade card:** "Post-trade journal" is now "Post-trade" with labelled Journal and Emotions.
 - **Calendar in Backtest** opens on the month of the newest backtest entry (for the selected
   account) when no month is chosen; Today still jumps to the current month.
+- **Trade management is a tag list** (kind `management`, defaults "SL to BE" and "Set and
+  Forget"), picked like Mistakes. Migration `20261206100000_management_tags.sql` moves any typed
+  trade-management text into the trade's notes; the old column is no longer written.
+- **Result auto-fill:** picking Full TP, Full SL or BE sets the exit price (TP, SL or entry) and the
+  P&L from the Order fields; R follows from the exit. Partial results and Cancelled fill nothing.

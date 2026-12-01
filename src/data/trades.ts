@@ -36,7 +36,7 @@ export function useTrade(id: string | undefined) {
 
 export interface SaveTradeInput {
   id?: string;
-  columns: Omit<TradeColumns, 'mt5_position_id' | 'is_imported'>;
+  columns: Omit<TradeColumns, 'mt5_position_id' | 'is_imported' | 'trade_management'>;
   tagIds: string[];
   pre: string[];
   post: string[];

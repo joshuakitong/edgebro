@@ -38,11 +38,11 @@ describe('tags', () => {
           .n;
       });
     const first = await count();
-    expect(first).toBe(32);
+    expect(first).toBe(35);
     await asUser(db, OWNER, (tx) =>
       tx.query("update public.tags set archived = true where label = 'Bored'"),
     );
-    expect(await count()).toBe(32);
+    expect(await count()).toBe(35);
   });
 
   it('does not seed for a stranger', async () => {
@@ -496,6 +496,68 @@ describe('drop High Probability POI', () => {
       'Liquidity sweep',
       'Market shift',
       'Equal Liquidity',
+    ]);
+    await old.close();
+  }, 60_000);
+});
+
+describe('FGZ 0.5', () => {
+  const MIGRATION = '20261205100000_fgz_05.sql';
+  const order = (db: PGlite) =>
+    db
+      .query<{ label: string }>(
+        "select label from public.tags where kind = 'secondary_poi' order by sort, label",
+      )
+      .then((r) => r.rows.map((x) => x.label));
+
+  it('adds FGZ 0.5 first when it is missing', async () => {
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, (tx) => tx.query('select public.ensure_default_tags()'));
+    await applyMigration(old, MIGRATION);
+    expect(await order(old)).toEqual(['FGZ 0.5', 'FGZ 0.618', 'FGZ 0.768']);
+    await old.close();
+  }, 60_000);
+
+  it('reorders a hand-added 0.5 tag instead of duplicating it', async () => {
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, async (tx) => {
+      await tx.query('select public.ensure_default_tags()');
+      await tx.query(
+        "insert into public.tags (kind, label, sort) values ('secondary_poi', '0.5 FGZ', 3)",
+      );
+    });
+    await applyMigration(old, MIGRATION);
+    expect(await order(old)).toEqual(['0.5 FGZ', 'FGZ 0.618', 'FGZ 0.768']);
+    await old.close();
+  }, 60_000);
+});
+
+describe('trade management tags', () => {
+  it('adds the two defaults and moves typed management text into notes', async () => {
+    const MIGRATION = '20261206100000_management_tags.sql';
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, async (tx) => {
+      await tx.query('select public.ensure_default_tags()');
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('M', 'personal') returning id",
+      );
+      const day = await tx.query<{ id: string }>(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-12') returning id",
+        [acc.rows[0].id],
+      );
+      await tx.query(
+        "insert into public.trades (trading_day_id, order_type, direction, notes, trade_management) values ($1, 'market', 'buy', 'Clean entry', 'SL to BE at 1R')",
+        [day.rows[0].id],
+      );
+    });
+    await applyMigration(old, MIGRATION);
+    const tags = await old.query<{ label: string }>(
+      "select label from public.tags where kind = 'management' order by sort",
+    );
+    expect(tags.rows.map((r) => r.label)).toEqual(['SL to BE', 'Set and Forget']);
+    const trade = await old.query('select notes, trade_management from public.trades');
+    expect(trade.rows).toEqual([
+      { notes: 'Clean entry\n\nTrade management: SL to BE at 1R', trade_management: null },
     ]);
     await old.close();
   }, 60_000);
