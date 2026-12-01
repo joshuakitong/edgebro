@@ -353,7 +353,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
             />
             <Input
               id={id}
-              placeholder="LQ + MS, …"
+              placeholder="Entry model note (optional)"
               value={draft.entryModel}
               onChange={(e) => set({ entryModel: e.target.value })}
             />
@@ -442,7 +442,6 @@ function JournalSection({
           {(id) => (
             <Textarea
               id={id}
-              placeholder="What you see and why you are taking it."
               value={draft.preJournal}
               onChange={(e) => set({ preJournal: e.target.value })}
               className="min-h-24"
@@ -470,7 +469,6 @@ function JournalSection({
         {(id) => (
           <Textarea
             id={id}
-            placeholder="How it played out."
             value={draft.postJournal}
             onChange={(e) => set({ postJournal: e.target.value })}
             className="min-h-24"
