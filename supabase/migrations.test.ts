@@ -38,11 +38,11 @@ describe('tags', () => {
           .n;
       });
     const first = await count();
-    expect(first).toBe(32);
+    expect(first).toBe(33);
     await asUser(db, OWNER, (tx) =>
       tx.query("update public.tags set archived = true where label = 'Bored'"),
     );
-    expect(await count()).toBe(32);
+    expect(await count()).toBe(33);
   });
 
   it('does not seed for a stranger', async () => {
@@ -497,6 +497,37 @@ describe('drop High Probability POI', () => {
       'Market shift',
       'Equal Liquidity',
     ]);
+    await old.close();
+  }, 60_000);
+});
+
+describe('FGZ 0.5', () => {
+  const MIGRATION = '20261205100000_fgz_05.sql';
+  const order = (db: PGlite) =>
+    db
+      .query<{ label: string }>(
+        "select label from public.tags where kind = 'secondary_poi' order by sort, label",
+      )
+      .then((r) => r.rows.map((x) => x.label));
+
+  it('adds FGZ 0.5 first when it is missing', async () => {
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, (tx) => tx.query('select public.ensure_default_tags()'));
+    await applyMigration(old, MIGRATION);
+    expect(await order(old)).toEqual(['FGZ 0.5', 'FGZ 0.618', 'FGZ 0.768']);
+    await old.close();
+  }, 60_000);
+
+  it('reorders a hand-added 0.5 tag instead of duplicating it', async () => {
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, async (tx) => {
+      await tx.query('select public.ensure_default_tags()');
+      await tx.query(
+        "insert into public.tags (kind, label, sort) values ('secondary_poi', '0.5 FGZ', 3)",
+      );
+    });
+    await applyMigration(old, MIGRATION);
+    expect(await order(old)).toEqual(['0.5 FGZ', 'FGZ 0.618', 'FGZ 0.768']);
     await old.close();
   }, 60_000);
 });
