@@ -58,3 +58,6 @@ Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_im
   trade-management text into the trade's notes; the old column is no longer written.
 - **Result auto-fill:** picking Full TP, Full SL or BE sets the exit price (TP, SL or entry) and the
   P&L from the Order fields; R follows from the exit. Partial results and Cancelled fill nothing.
+- **Outcome timeframe is a trade field** (`trades.outcome_tf`, default 15m), saved with the trade
+  whether or not an outcome chart exists; the outcome chart's own timeframe follows it on save.
+  Migration `20261207100000_outcome_timeframe.sql` copies it from existing outcome charts.

@@ -32,7 +32,7 @@ export function ChartSection({
             aria-label="Outcome timeframe"
             className="h-8 w-20"
             value={charts.timeframeFor('outcome') ?? '15m'}
-            onChange={(e) => void charts.setOutcomeTf(e.target.value)}
+            onChange={(e) => charts.setOutcomeTf(e.target.value)}
           >
             {TIMEFRAMES.map((tf) => (
               <option key={tf}>{tf}</option>

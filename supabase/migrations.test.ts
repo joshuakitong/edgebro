@@ -562,3 +562,33 @@ describe('trade management tags', () => {
     await old.close();
   }, 60_000);
 });
+
+describe('outcome timeframe on the trade', () => {
+  it('copies the timeframe from an existing outcome chart', async () => {
+    const MIGRATION = '20261207100000_outcome_timeframe.sql';
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('M', 'personal') returning id",
+      );
+      const day = await tx.query<{ id: string }>(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-12') returning id",
+        [acc.rows[0].id],
+      );
+      const trades = await tx.query<{ id: string }>(
+        "insert into public.trades (trading_day_id, order_type, direction) values ($1, 'market', 'buy'), ($1, 'market', 'sell') returning id",
+        [day.rows[0].id],
+      );
+      await tx.query(
+        "insert into public.screenshots (trade_id, slot, timeframe, storage_path) values ($1, 'outcome', '5m', $2)",
+        [trades.rows[0].id, `${OWNER.id}/t/outcome.webp`],
+      );
+    });
+    await applyMigration(old, MIGRATION);
+    const rows = await old.query<{ outcome_tf: string | null }>(
+      'select outcome_tf from public.trades order by direction',
+    );
+    expect(rows.rows.map((r) => r.outcome_tf)).toEqual(['5m', null]);
+    await old.close();
+  }, 60_000);
+});
