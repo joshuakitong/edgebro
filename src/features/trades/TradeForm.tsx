@@ -22,7 +22,7 @@ import { BiasPicker } from '../journal/BiasPicker';
 import { TagPicker } from '../tags/TagPicker';
 import { LevelInput } from './LevelInput';
 import { GradeBadge } from './TradeBadges';
-import { sizeLevels, type Derived, type DistUnit, type TradeDraft } from './tradeDraft';
+import { resultFill, sizeLevels, type Derived, type DistUnit, type TradeDraft } from './tradeDraft';
 import { RESULT_TONE, rTone } from './tradeStyle';
 
 const POI_TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', 'D', 'W'];
@@ -500,7 +500,7 @@ function OutcomeSection({ draft, set, derived, dayDate }: TradeFormProps) {
             key={r}
             tone={RESULT_TONE[r]}
             selected={draft.result === r}
-            onClick={() => set({ result: draft.result === r ? null : r })}
+            onClick={() => set(resultFill(draft, draft.result === r ? null : r))}
           >
             {RESULTS[r]}
           </Chip>

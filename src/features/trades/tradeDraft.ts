@@ -407,3 +407,26 @@ export function linkIds(d: TradeDraft, isBacktest: boolean) {
     post: isBacktest ? [] : d.postEmotionIds,
   };
 }
+
+/**
+ * Picking Full TP, Full SL or BE fills the exit price (TP, SL or entry) and the P&L those imply
+ * from the Order fields. R follows from the exit on its own. Other results change nothing.
+ */
+export function resultFill(d: TradeDraft, result: Result | null): Partial<TradeDraft> {
+  const x = derive(d);
+  const exit =
+    result === 'full_tp' ? x.tp : result === 'full_sl' ? x.sl : result === 'be' ? x.entry : null;
+  if (exit == null) return { result };
+  const pnl =
+    result === 'be'
+      ? 0
+      : x.entry != null && x.lot != null && x.direction
+        ? estimatePnl(x.entry, exit, x.lot, x.direction, d.symbol)
+        : null;
+  return {
+    result,
+    exitPrice: String(exit),
+    rOverride: '',
+    ...(pnl != null ? { pnl: String(pnl) } : {}),
+  };
+}
