@@ -228,7 +228,6 @@ function CheckinForm({
       </div>
       <Textarea
         aria-label="Check-in journal"
-        placeholder="What changed since the last look?"
         value={body}
         autoFocus
         onChange={(e) => setBody(e.target.value)}
