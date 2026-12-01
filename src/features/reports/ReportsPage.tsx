@@ -197,6 +197,7 @@ function Report({
       rows: groupStats(trades, ofKind('mistake'), labelOf),
       empty: 'No mistakes tagged.',
     },
+    { title: 'By trade management', rows: groupStats(trades, ofKind('management'), labelOf) },
     { title: 'Pre-trade emotion', rows: groupStats(trades, (t) => t.preEmotionIds, labelOf) },
     { title: 'Post-trade emotion', rows: groupStats(trades, (t) => t.postEmotionIds, labelOf) },
     {

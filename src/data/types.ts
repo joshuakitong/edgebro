@@ -31,6 +31,7 @@ export const TAG_KINDS = {
   secondary_poi: 'Confluences',
   killzone: 'Killzones',
   mistake: 'Mistakes',
+  management: 'Trade management',
 } as const;
 
 export type TagKind = keyof typeof TAG_KINDS;

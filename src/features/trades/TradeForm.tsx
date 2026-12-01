@@ -648,13 +648,13 @@ function ReviewSection({ draft, set }: TradeFormProps) {
         checked={draft.followedPlan === true}
         onChange={(e) => set({ followedPlan: e.target.checked })}
       />
-      <Field label="Trade management" hint="e.g. SL to BE after 1R, set and forget.">
-        {(id) => (
-          <Textarea
-            id={id}
-            value={draft.tradeManagement}
-            onChange={(e) => set({ tradeManagement: e.target.value })}
-            className="min-h-16"
+      <Field label="Trade management">
+        {() => (
+          <TagPicker
+            kind="management"
+            label="Trade management"
+            selected={draft.managementIds}
+            onChange={(ids) => set({ managementIds: ids })}
           />
         )}
       </Field>
