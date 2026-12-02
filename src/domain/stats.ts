@@ -12,6 +12,7 @@ export interface Summary {
   count: number;
   open: number;
   cancelled: number;
+  missed: number;
   wins: number;
   losses: number;
   breakeven: number;
@@ -42,6 +43,7 @@ export function netOf(t: StatTrade): number {
 export function summarize(trades: StatTrade[]): Summary {
   let open = 0;
   let cancelled = 0;
+  let missed = 0;
   const wins: StatTrade[] = [];
   const losses: StatTrade[] = [];
   const be: StatTrade[] = [];
@@ -50,6 +52,7 @@ export function summarize(trades: StatTrade[]): Summary {
     else {
       const o = outcomeOf(t.result);
       if (o === 'cancelled') cancelled++;
+      else if (o === 'missed') missed++;
       else if (o === 'win') wins.push(t);
       else if (o === 'loss') losses.push(t);
       else be.push(t);
@@ -80,6 +83,7 @@ export function summarize(trades: StatTrade[]): Summary {
     count: trades.length,
     open,
     cancelled,
+    missed,
     wins: wins.length,
     losses: losses.length,
     breakeven: be.length,

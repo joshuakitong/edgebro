@@ -91,6 +91,7 @@ export function planMatches(
         (t) =>
           !used.has(t.id) &&
           !t.mt5_position_id &&
+          t.result !== 'missed' &&
           t.opened_at &&
           normalizeSymbol(t.symbol) === symbol &&
           t.direction === d.side &&

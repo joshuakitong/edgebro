@@ -592,3 +592,25 @@ describe('outcome timeframe on the trade', () => {
     await old.close();
   }, 60_000);
 });
+
+describe('missed result', () => {
+  it('accepts "missed" as a trade result', async () => {
+    const db = await freshDb();
+    const result = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('M', 'personal') returning id",
+      );
+      const day = await tx.query<{ id: string }>(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-12') returning id",
+        [acc.rows[0].id],
+      );
+      const t = await tx.query<{ result: string }>(
+        "insert into public.trades (trading_day_id, order_type, direction, result) values ($1, 'buy_limit', 'buy', 'missed') returning result",
+        [day.rows[0].id],
+      );
+      return t.rows[0].result;
+    });
+    expect(result).toBe('missed');
+    await db.close();
+  }, 60_000);
+});

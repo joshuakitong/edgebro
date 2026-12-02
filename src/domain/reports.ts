@@ -1,5 +1,5 @@
 import { netOf, summarize, type StatTrade } from './stats.js';
-import { CHECKS, outcomeOf, riskReward, round, type CheckKey } from './trade.js';
+import { CHECKS, isFilled, riskReward, round, type CheckKey } from './trade.js';
 
 export interface ReportTrade extends StatTrade {
   id: string;
@@ -35,7 +35,7 @@ const closedFirst = (a: ReportTrade, b: ReportTrade) =>
 export function equityCurve(trades: ReportTrade[], startBalance: number): EquityPoint[] {
   let balance = startBalance;
   return trades
-    .filter((t) => t.result && outcomeOf(t.result) !== 'cancelled')
+    .filter((t) => t.result && isFilled(t.result))
     .sort(closedFirst)
     .map((t, i) => {
       const pnl = round(netOf(t), 2);
@@ -81,7 +81,7 @@ export interface Headline {
 export function headline(trades: ReportTrade[], startBalance: number): Headline {
   const curve = equityCurve(trades, startBalance);
   const s = summarize(trades);
-  const filled = trades.filter((t) => t.result && outcomeOf(t.result) !== 'cancelled');
+  const filled = trades.filter((t) => t.result && isFilled(t.result));
   const rrs = filled
     .map((t) => riskReward(t.entry, t.sl, t.tp))
     .filter((r): r is number => r != null);

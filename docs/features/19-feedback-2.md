@@ -61,3 +61,8 @@ Migration `20261202100000_imported_flag.sql`: rename `trades.is_draft` to `is_im
 - **Outcome timeframe is a trade field** (`trades.outcome_tf`, default 15m), saved with the trade
   whether or not an outcome chart exists; the outcome chart's own timeframe follows it on save.
   Migration `20261207100000_outcome_timeframe.sql` copies it from existing outcome charts.
+- **Missed result:** "Missed" sits after "Cancelled", for setups seen but not taken. Like
+  cancelled it has no exit, P&L or R and never counts in win rate; it has its own tally, and the
+  CSV import never matches a broker deal to it. Migration `20261208100000_missed_result.sql`.
+- **Lot quick picks:** the SL distance for a lot snaps to the nearest $0.50 when within 1%, so 0.67
+  gives SL 15 / TP 30 and 1.33 gives 7.5 / 15 at 1% of 100k, instead of 14.93 and 7.52.

@@ -7,7 +7,6 @@ import { Card } from '../../ui/Card';
 import { Dialog } from '../../ui/Dialog';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../ui/states';
 import { AccountForm } from './AccountForm';
-import { SyncDialog } from './SyncDialog';
 
 type Editing = { mode: 'new' } | { mode: 'edit'; account: Account } | null;
 
@@ -15,7 +14,6 @@ export function AccountsPage() {
   const accounts = useAccounts();
   const [editing, setEditing] = useState<Editing>(null);
   const [showArchived, setShowArchived] = useState(false);
-  const [syncing, setSyncing] = useState<Account | null>(null);
 
   const all = accounts.data ?? [];
   const active = all.filter((a) => !a.archived);
@@ -40,11 +38,7 @@ export function AccountsPage() {
         />
       ) : (
         <div className="flex flex-col gap-6">
-          <AccountList
-            accounts={active}
-            onEdit={(a) => setEditing({ mode: 'edit', account: a })}
-            onSync={setSyncing}
-          />
+          <AccountList accounts={active} onEdit={(a) => setEditing({ mode: 'edit', account: a })} />
           {archived.length > 0 && (
             <div className="flex flex-col gap-3">
               <button
@@ -59,7 +53,6 @@ export function AccountsPage() {
                 <AccountList
                   accounts={archived}
                   onEdit={(a) => setEditing({ mode: 'edit', account: a })}
-                  onSync={setSyncing}
                 />
               )}
             </div>
@@ -79,23 +72,11 @@ export function AccountsPage() {
           />
         )}
       </Dialog>
-      <SyncDialog
-        account={syncing ? (all.find((a) => a.id === syncing.id) ?? syncing) : null}
-        onClose={() => setSyncing(null)}
-      />
     </>
   );
 }
 
-function AccountList({
-  accounts,
-  onEdit,
-  onSync,
-}: {
-  accounts: Account[];
-  onEdit: (a: Account) => void;
-  onSync: (a: Account) => void;
-}) {
+function AccountList({ accounts, onEdit }: { accounts: Account[]; onEdit: (a: Account) => void }) {
   const setArchived = useSetArchived();
   if (accounts.length === 0) return null;
 
@@ -106,26 +87,11 @@ function AccountList({
           <div className="min-w-0 flex-1">
             <p className={`truncate font-medium ${a.archived ? 'text-muted' : ''}`}>{a.name}</p>
             <p className="truncate text-xs text-muted">
-              {[ACCOUNT_TYPES[a.type], a.platform, a.mt5_login].filter(Boolean).join(' · ')}
+              {[ACCOUNT_TYPES[a.type], a.platform].filter(Boolean).join(' · ')}
             </p>
           </div>
           <span className="text-muted num">{formatMoney(a.starting_balance, a.currency)}</span>
           <div className="flex gap-1">
-            {a.type !== 'backtest' && !a.archived && (
-              <Button variant="ghost" size="sm" onClick={() => onSync(a)}>
-                {a.ingest_token_hint ? (
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      aria-hidden
-                      className={`size-1.5 rounded-full ${a.ingest_last_seen_at ? 'bg-profit' : 'bg-warn'}`}
-                    />
-                    MT5 sync
-                  </span>
-                ) : (
-                  'MT5 sync'
-                )}
-              </Button>
-            )}
             <Button variant="ghost" size="sm" onClick={() => onEdit(a)}>
               Edit
             </Button>

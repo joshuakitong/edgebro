@@ -10,7 +10,6 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
   const [name, setName] = useState(account?.name ?? '');
   const [type, setType] = useState<AccountType>(account?.type ?? 'ftmo_phase1');
   const [platform, setPlatform] = useState(account?.platform ?? 'MT5');
-  const [login, setLogin] = useState(account?.mt5_login ?? '');
   const [balance, setBalance] = useState(account?.starting_balance?.toString() ?? '');
   const [currency, setCurrency] = useState(account?.currency ?? 'USD');
   const [nameError, setNameError] = useState<string | null>(null);
@@ -27,7 +26,6 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         name: name.trim(),
         type,
         platform: platform.trim() || 'MT5',
-        mt5_login: login.trim() || null,
         starting_balance: parseNumber(balance),
         currency: currency.trim().toUpperCase() || 'USD',
       },
@@ -65,16 +63,6 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         </Field>
         <Field label="Platform">
           {(id) => <Input id={id} value={platform} onChange={(e) => setPlatform(e.target.value)} />}
-        </Field>
-        <Field label="MT5 login">
-          {(id) => (
-            <Input
-              id={id}
-              value={login}
-              inputMode="numeric"
-              onChange={(e) => setLogin(e.target.value)}
-            />
-          )}
         </Field>
         <Field label="Starting balance">
           {(id) => (

@@ -259,7 +259,11 @@ function Report({
           }
           sub={startBalance != null ? `${formatSigned(h.drawdown.pct, 2, '%')}` : undefined}
         />
-        <Metric label="Trades" value={s.count} sub={`${s.cancelled} cancelled · ${s.open} open`} />
+        <Metric
+          label="Trades"
+          value={s.count}
+          sub={`${s.cancelled} cancelled · ${s.missed} missed · ${s.open} open`}
+        />
         <Metric label="Lots" value={h.totalLots} />
         <Metric label="Best trade" value={<span className="text-profit">{money(h.best)}</span>} />
         <Metric label="Worst trade" value={<span className="text-loss">{money(h.worst)}</span>} />
