@@ -28,7 +28,8 @@ describe('/api/review', () => {
     const r = await post('{}', 'Bearer t');
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({
-      error: 'AI review is not set up: add ANTHROPIC_API_KEY in Vercel.',
+      error:
+        'AI review is not set up: add ANTHROPIC_API_KEY to Vercel (or .env.local when running locally).',
     });
   });
 

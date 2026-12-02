@@ -14,21 +14,21 @@ In scope for v1: trading days, trades (live, backtest), check-ins, screenshots, 
 
 ## Decisions locked
 
-| Area        | Decision                                                                                                             |
-| ----------- | -------------------------------------------------------------------------------------------------------------------- |
-| Frontend    | React + Vite + TypeScript, responsive (desktop first, usable on phone)                                               |
-| Backend     | Supabase (Postgres, Auth, Storage, row-level security); Vercel serverless functions only for the MT5 ingest endpoint |
-| Hosting     | Vercel, auto-deploy from `main`, preview deploys per branch                                                          |
-| Auth        | Google sign-in through Supabase Auth, locked to joshuakitong@gmail.com (allowlist check plus RLS)                    |
-| Repo        | New repo `edgebro` on the personal GitHub account, not the org; private                                              |
-| Trade types | Live, Backtest (checkbox, asks for date and time), Cancelled (result status)                                         |
-| Emotions    | Preset tags, no intensity score; captured pre-trade, per check-in, post-trade; live trades only                      |
-| Stats       | Live and backtest always kept separate                                                                               |
-| Accounts    | Each trade tagged to an account; new entries default to the most recent entry's account                              |
-| Screenshots | Image uploads: HTF, MTF, LTF under the plan; one outcome image with a chosen timeframe                               |
-| Time        | Stored in UTC; shown in Philippine time with NY time alongside                                                       |
-| Instrument  | Multi-symbol ready, XAUUSD as the default                                                                            |
-| UI          | Tailwind CSS, dark theme only, clean and simple; every feature ships its own UI/UX, not a later polish pass          |
+| Area        | Decision                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| Frontend    | React + Vite + TypeScript, responsive (desktop first, usable on phone)                                              |
+| Backend     | Supabase (Postgres, Auth, Storage, row-level security); Vercel serverless functions only for the AI review endpoint |
+| Hosting     | Vercel, auto-deploy from `main`, preview deploys per branch                                                         |
+| Auth        | Google sign-in through Supabase Auth, locked to joshuakitong@gmail.com (allowlist check plus RLS)                   |
+| Repo        | New repo `edgebro` on the personal GitHub account, not the org; private                                             |
+| Trade types | Live, Backtest (checkbox, asks for date and time), Cancelled (result status)                                        |
+| Emotions    | Preset tags, no intensity score; captured pre-trade, per check-in, post-trade; live trades only                     |
+| Stats       | Live and backtest always kept separate                                                                              |
+| Accounts    | Each trade tagged to an account; new entries default to the most recent entry's account                             |
+| Screenshots | Image uploads: HTF, MTF, LTF under the plan; one outcome image with a chosen timeframe                              |
+| Time        | Stored in UTC; shown in Philippine time with NY time alongside                                                      |
+| Instrument  | Multi-symbol ready, XAUUSD as the default                                                                           |
+| UI          | Tailwind CSS, dark theme only, clean and simple; every feature ships its own UI/UX, not a later polish pass         |
 
 ## Journal entry
 
@@ -192,7 +192,7 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 
 **Done when:** a trade placed and closed on the FTMO account appears in EdgeBro within a minute, with no manual step.
 
-**Status: built, awaiting your test** — feature 14. Needs `SUPABASE_SECRET_KEY` in Vercel; the EA hasn't been compiled (no MetaEditor here).
+**Status: removed (2026-12-02)** — feature 14 was built, then taken out of the app at the user's request: no EA, no ingest endpoint, no sync dialog. The `mt5_tokens`/ingest columns and `broker_deals` stay in the database (the CSV import uses `broker_deals`).
 
 ### Phase 6 — Reports
 
@@ -218,7 +218,7 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 - Weekly or on-demand review of journaled trades for repeated mistakes and blind spots.
 - Scoped separately when you're ready.
 
-**Status: built (small on-demand version), awaiting your test** — feature 17. Needs `ANTHROPIC_API_KEY` in Vercel.
+**Status: built (small on-demand version), awaiting your test** — feature 17. Needs `ANTHROPIC_API_KEY` in Vercel, or in `.env.local` to run it with `npm run dev`.
 
 ## FTMO and MT5 connection
 

@@ -26,7 +26,6 @@ function account(overrides: Partial<Account>): Account {
     name: 'FTMO 100k',
     type: 'ftmo_phase1',
     platform: 'MT5',
-    mt5_login: '1234567',
     starting_balance: 100000,
     currency: 'USD',
     archived: false,
@@ -50,7 +49,7 @@ describe('AccountsPage', () => {
     state.data = [account({ name: 'FTMO 100k' })];
     renderWithProviders(<AccountsPage />);
     expect(screen.getByText('FTMO 100k')).toBeInTheDocument();
-    expect(screen.getByText('FTMO Phase 1 · MT5 · 1234567')).toBeInTheDocument();
+    expect(screen.getByText('FTMO Phase 1 · MT5')).toBeInTheDocument();
     expect(screen.getByText('$100,000')).toBeInTheDocument();
   });
 

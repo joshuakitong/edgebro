@@ -39,10 +39,7 @@ export function useRunReview() {
         error?: string;
       } | null;
       if (!res.ok || !payload?.id) {
-        throw new Error(
-          payload?.error ??
-            `Review failed (${res.status}). The review runs on Vercel, not the local dev server.`,
-        );
+        throw new Error(payload?.error ?? `Review failed (${res.status}).`);
       }
       return payload.id;
     },

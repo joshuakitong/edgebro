@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { isAuthorizedEmail } from '../src/auth/allowlist.js';
-import { bearerToken } from '../src/server/ingest.js';
+import { bearerToken } from '../src/server/auth.js';
 import {
   buildReviewInput,
   parseReview,
@@ -42,7 +42,6 @@ interface Row {
   check_rr: boolean;
   pre_journal: string | null;
   post_journal: string | null;
-  trade_management: string | null;
   notes: string | null;
   trade_tags: { tag_id: string }[];
   journal_emotions: { tag_id: string; phase: string }[];
@@ -55,7 +54,10 @@ export async function POST(request: Request): Promise<Response> {
   const anonKey = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return json(500, { error: 'Server is missing Supabase configuration.' });
   if (!process.env.ANTHROPIC_API_KEY) {
-    return json(503, { error: 'AI review is not set up: add ANTHROPIC_API_KEY in Vercel.' });
+    return json(503, {
+      error:
+        'AI review is not set up: add ANTHROPIC_API_KEY to Vercel (or .env.local when running locally).',
+    });
   }
 
   const token = bearerToken(request.headers.get('authorization'));
@@ -91,13 +93,18 @@ export async function POST(request: Request): Promise<Response> {
   if (account) q = q.eq('trading_day.account_id', account);
   if (from) q = q.gte('trading_day.date', from);
   if (to) q = q.lte('trading_day.date', to);
-  const [trades, tags] = await Promise.all([q, db.from('tags').select('id, label')]);
+  const [trades, tags] = await Promise.all([q, db.from('tags').select('id, kind, label')]);
   if (trades.error) return json(500, { error: trades.error.message });
   if (tags.error) return json(500, { error: tags.error.message });
 
   const rows = (trades.data ?? []) as unknown as Row[];
   if (rows.length < 3) return json(400, { error: 'Pick a period with at least 3 trades.' });
-  const labels = new Map((tags.data ?? []).map((t) => [t.id as string, t.label as string]));
+  const tagById = new Map(
+    (tags.data ?? []).map((t) => [
+      t.id as string,
+      { kind: t.kind as string, label: t.label as string },
+    ]),
+  );
 
   const reviewTrades: ReviewTrade[] = rows.map((r) => ({
     id: r.id,
@@ -131,13 +138,12 @@ export async function POST(request: Request): Promise<Response> {
     order_type: r.order_type,
     pre_journal: r.pre_journal,
     post_journal: r.post_journal,
-    trade_management: r.trade_management,
     notes: r.notes,
     checkins: [...r.trade_checkins]
       .sort((a, b) => a.at.localeCompare(b.at))
       .map((c) => c.body ?? ''),
   }));
-  const input = buildReviewInput(reviewTrades, (id) => labels.get(id) ?? 'unknown tag', {
+  const input = buildReviewInput(reviewTrades, (id) => tagById.get(id), {
     from,
     to,
     mode,
@@ -146,23 +152,29 @@ export async function POST(request: Request): Promise<Response> {
   const anthropic = new Anthropic();
   let message;
   try {
-    message = await anthropic.beta.messages.create({
-      model: REVIEW_MODEL,
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: {
-        effort: 'high',
-        format: { type: 'json_schema', schema: REVIEW_SCHEMA },
-      },
-      system: REVIEW_SYSTEM,
-      messages: [{ role: 'user', content: input }],
-    });
+    // Streamed so a long review isn't cut off by an HTTP timeout; thinking counts toward
+    // max_tokens, so it needs room beyond the review itself.
+    message = await anthropic.beta.messages
+      .stream({
+        model: REVIEW_MODEL,
+        max_tokens: 64000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: {
+          effort: 'high',
+          format: { type: 'json_schema', schema: REVIEW_SCHEMA },
+        },
+        system: REVIEW_SYSTEM,
+        messages: [{ role: 'user', content: input }],
+      })
+      .finalMessage();
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError)
       return json(429, { error: 'Claude is busy; try again in a minute.' });
     if (e instanceof Anthropic.AuthenticationError)
       return json(503, { error: 'ANTHROPIC_API_KEY is invalid.' });
+    if (e instanceof Anthropic.APIConnectionError)
+      return json(502, { error: 'Could not reach Claude; try again.' });
     if (e instanceof Anthropic.APIError)
       return json(502, { error: `Claude API error ${e.status}: ${e.message}` });
     throw e;

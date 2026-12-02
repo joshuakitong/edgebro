@@ -23,8 +23,8 @@ HTF/MTF/LTF chart slots, review/reflection, mistakes, and entry/exit emotions on
   feature has its own spec in `docs/features/` and its own PR into `develop`. One PR
   `develop` → `main` carries the lot.
 - **Not yet done on the user's side:** apply migrations `20261130100000` … `20261130180000` to
-  `edgebro-dev` (then `edgebro-prod` after testing), add `SUPABASE_SECRET_KEY` (MT5 sync) and
-  `ANTHROPIC_API_KEY` (AI review) to Vercel, compile the EA in MetaEditor. See "Applying
+  `edgebro-dev` (then `edgebro-prod` after testing), add `ANTHROPIC_API_KEY` (AI review) to
+  Vercel. MT5 sync was removed on 2026-12-02. See "Applying
   migrations" below.
 
 ## Applying migrations

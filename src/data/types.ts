@@ -15,13 +15,10 @@ export interface Account {
   name: string;
   type: AccountType;
   platform: string;
-  mt5_login: string | null;
   starting_balance: number | null;
   currency: string;
   archived: boolean;
   created_at: string;
-  ingest_token_hint?: string | null;
-  ingest_last_seen_at?: string | null;
 }
 
 export const TAG_KINDS = {
@@ -69,7 +66,7 @@ export type TradingDayPatch = Partial<
 
 export type AccountInput = Pick<
   Account,
-  'name' | 'type' | 'platform' | 'mt5_login' | 'starting_balance' | 'currency'
+  'name' | 'type' | 'platform' | 'starting_balance' | 'currency'
 >;
 
 export interface Trade {

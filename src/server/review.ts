@@ -42,7 +42,7 @@ export const REVIEW_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-export const REVIEW_SYSTEM = `You review a single XAUUSD day-trader's journal. They trade the NY session on an FTMO prop account, mostly limit entries off 15m POIs with a liquidity sweep plus market shift entry model, set-and-forget with scheduled check-ins. Each trade carries a setup checklist (bias alignment, high-probability POI, entry model, inside a killzone, RR >= 2) that grades it A+ to F, plus mistake tags, emotion tags and free-text journals.
+export const REVIEW_SYSTEM = `You review a single XAUUSD day-trader's journal. They trade the NY session on an FTMO prop account, mostly limit entries off 15m POIs with a liquidity sweep plus market shift entry model, set-and-forget with scheduled check-ins. Each trade carries a setup checklist (bias alignment, POI, entry model, inside a killzone, RR >= 2) that grades it A+ to F, plus entry model, confluence, mistake, trade management and emotion tags and free-text journals.
 
 Find what repeats. A point belongs in the review only if the trades show it at least twice; cite the trades by their dates (and times when two share a day) in the evidence. Prefer process over outcome: a losing A+ trade that followed the plan is fine, a winning trade that broke it is a warning. Look for links the trader may not see, such as an emotion that precedes a mistake, a killzone or POI type that underperforms, check-ins that lead to moved stops, or ratings that don't predict results.
 
@@ -60,12 +60,24 @@ const nyTime = (iso: string | null) =>
       }).format(new Date(iso))
     : '?';
 
+/** A tag as the prompt shows it; `kind` groups it (entry model, mistakes, management…). */
+export interface ReviewTag {
+  kind: string;
+  label: string;
+}
+
+const KIND_NAMES: Record<string, string> = {
+  confluence: 'entry model',
+  secondary_poi: 'confluences',
+  mistake: 'mistakes',
+  management: 'management',
+};
+
 export interface ReviewTrade extends ReportTrade {
   direction: string;
   order_type: string;
   pre_journal: string | null;
   post_journal: string | null;
-  trade_management: string | null;
   notes: string | null;
   checkins: string[];
 }
@@ -73,7 +85,7 @@ export interface ReviewTrade extends ReportTrade {
 /** One compact line-block per trade, oldest first, so the model reads the period in order. */
 export function buildReviewInput(
   trades: ReviewTrade[],
-  label: (tagId: string) => string,
+  tag: (tagId: string) => ReviewTag | undefined,
   context: { from: string | null; to: string | null; mode: 'live' | 'backtest' },
 ): string {
   const rows = [...trades]
@@ -86,20 +98,26 @@ export function buildReviewInput(
     const missed = (Object.keys(CHECKS) as CheckKey[])
       .filter((k) => !t.checks[k])
       .map((k) => CHECKS[k]);
-    const tags = t.tagIds.map(label);
+    const label = (id: string) => tag(id)?.label ?? 'unknown tag';
+    const groups = new Map<string, string[]>();
+    for (const id of t.tagIds) {
+      const tg = tag(id);
+      if (!tg || tg.kind === 'emotion') continue;
+      const name = KIND_NAMES[tg.kind] ?? 'tags';
+      groups.set(name, [...(groups.get(name) ?? []), tg.label]);
+    }
     const lines = [
       `#${i + 1} ${t.date} ${nyTime(t.opened_at)} NY · ${t.direction} ${t.order_type} · result ${t.result ?? 'open'}${
         t.r_multiple != null ? ` (${t.r_multiple}R)` : ''
       } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${t.poi_type ?? '?'}`,
       missed.length ? `missed checks: ${missed.join(', ')}` : 'all checks ticked',
-      tags.length ? `tags: ${tags.join(', ')}` : '',
+      ...[...groups].map(([name, labels]) => `${name}: ${labels.join(', ')}`),
       t.preEmotionIds.length ? `pre emotions: ${t.preEmotionIds.map(label).join(', ')}` : '',
       t.postEmotionIds.length ? `post emotions: ${t.postEmotionIds.map(label).join(', ')}` : '',
       t.followed_plan != null ? `followed plan: ${t.followed_plan ? 'yes' : 'no'}` : '',
       t.pre_journal ? `pre: ${clip(t.pre_journal, 400)}` : '',
       ...t.checkins.map((c, j) => `check-in ${j + 1}: ${clip(c, 250)}`),
       t.post_journal ? `post: ${clip(t.post_journal, 400)}` : '',
-      t.trade_management ? `management: ${clip(t.trade_management, 200)}` : '',
       t.notes ? `notes: ${clip(t.notes, 200)}` : '',
     ];
     return lines.filter(Boolean).join('\n');
