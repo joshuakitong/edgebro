@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import { useScopedAccounts } from '../../data/accounts';
 import { useScope } from '../../lib/scope';
-import { useAiReviews, useRunReview } from '../../data/aiReviews';
+import {
+  prepareReview,
+  useAiReviews,
+  useSaveReview,
+  type PreparedReview,
+} from '../../data/aiReviews';
 import type { AiReview } from '../../data/types';
 import { formatDateTimePH, todayPH } from '../../domain/time';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { cn } from '../../ui/cn';
-import { Field, Input, Select } from '../../ui/fields';
+import { Field, Input, Select, Textarea } from '../../ui/fields';
 import { Segmented } from '../../ui/Segmented';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../ui/states';
 
@@ -20,28 +25,59 @@ function daysAgo(today: string, n: number) {
 export function ReviewPage() {
   const today = todayPH();
   const reviews = useAiReviews();
-  const run = useRunReview();
+  const save = useSaveReview();
   const [{ mode }, setScope] = useScope();
   const { options: accountOptions, account } = useScopedAccounts();
   const [from, setFrom] = useState(daysAgo(today, 6));
   const [to, setTo] = useState(today);
   const [selected, setSelected] = useState<string | null>(null);
+  const [prepared, setPrepared] = useState<PreparedReview | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [prepError, setPrepError] = useState<string | null>(null);
+  const [reply, setReply] = useState('');
 
   const list = reviews.data ?? [];
   const current = list.find((r) => r.id === selected) ?? list[0] ?? null;
 
-  async function start() {
-    const id = await run.mutateAsync({ from, to, mode, account });
+  async function copyForClaude() {
+    setPreparing(true);
+    setPrepError(null);
+    try {
+      const next = await prepareReview({ from, to, mode, account });
+      setPrepared(next);
+      setReply('');
+      save.reset();
+      try {
+        await navigator.clipboard.writeText(next.prompt);
+        setCopied(true);
+      } catch {
+        setCopied(false);
+      }
+    } catch (e) {
+      setPrepared(null);
+      setPrepError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  async function saveReply() {
+    if (!prepared) return;
+    const id = await save.mutateAsync({ prepared, reply });
     setSelected(id);
+    setPrepared(null);
+    setReply('');
   }
 
   return (
     <>
       <PageHeader title="AI review" />
       <p className="mb-6 max-w-2xl text-muted">
-        Claude reads the trades in a period (checklist misses, mistakes, emotions, journals and
-        check-ins) and points out what keeps repeating, what you may not be seeing, and one thing to
-        focus on next. It never gives trade calls.
+        Copy a period's trades (checklist misses, tags, emotions, journals and check-ins) for
+        Claude, paste them into a Claude chat, then paste its reply back here. Claude points out
+        what keeps repeating, what you may not be seeing, and one thing to focus on next. It runs on
+        your Claude plan, with no API key.
       </p>
 
       <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
@@ -116,14 +152,62 @@ export function ReviewPage() {
                 </Button>
               ))}
             </div>
-            <Button onClick={() => void start()} disabled={run.isPending || !from || !to}>
-              {run.isPending ? 'Reviewing… (up to a minute or two)' : 'Run review'}
+            <Button onClick={() => void copyForClaude()} disabled={preparing || !from || !to}>
+              {preparing ? 'Preparing…' : 'Copy for Claude'}
             </Button>
-            <p className="text-xs text-muted">
-              Runs Claude Opus 5.5 at high effort: a week of trades costs a few cents.
-            </p>
-            {run.error && <p className="text-sm text-loss">{run.error.message}</p>}
+            {prepError && <p className="text-sm text-loss">{prepError}</p>}
           </Card>
+
+          {prepared && (
+            <Card className="flex flex-col gap-3">
+              {copied ? (
+                <p className="text-sm">
+                  Copied {prepared.tradeCount} trades. Paste them into a new Claude chat, then paste
+                  Claude's reply below.
+                </p>
+              ) : (
+                <Field label="Copy this into a new Claude chat">
+                  {(id) => (
+                    <Textarea
+                      id={id}
+                      readOnly
+                      rows={4}
+                      value={prepared.prompt}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                  )}
+                </Field>
+              )}
+              <Field label="Claude's reply">
+                {(id) => (
+                  <Textarea
+                    id={id}
+                    rows={6}
+                    value={reply}
+                    placeholder="Paste the json code block here"
+                    onChange={(e) => setReply(e.target.value)}
+                  />
+                )}
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => void saveReply()} disabled={save.isPending || !reply.trim()}>
+                  {save.isPending ? 'Saving…' : 'Save review'}
+                </Button>
+                {copied && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => void navigator.clipboard.writeText(prepared.prompt)}
+                  >
+                    Copy again
+                  </Button>
+                )}
+                <Button variant="ghost" onClick={() => setPrepared(null)}>
+                  Cancel
+                </Button>
+              </div>
+              {save.error && <p className="text-sm text-loss">{save.error.message}</p>}
+            </Card>
+          )}
 
           {list.length > 0 && (
             <Card flush className="divide-y divide-border">
@@ -161,7 +245,7 @@ export function ReviewPage() {
           ) : !current ? (
             <EmptyState
               title="No reviews yet"
-              body="Pick a period with at least 3 trades and run one."
+              body="Pick a period with at least 3 trades and copy it for Claude."
             />
           ) : (
             <ReviewView review={current} />

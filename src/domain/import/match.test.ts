@@ -60,6 +60,11 @@ describe('planMatches', () => {
     expect(plans.get('p1')).toEqual({ kind: 'matched', tradeId: 't1', minutesOff: 2 });
   });
 
+  it('never matches a missed setup, which had no position', () => {
+    const plans = planMatches([deal()], [trade({ result: 'missed' })]);
+    expect(plans.get('p1')?.kind).not.toBe('matched');
+  });
+
   it('creates a draft when nothing is close enough or the direction differs', () => {
     expect(planMatches([deal()], [trade({ opened_at: '2026-11-12T13:20:00Z' })]).get('p1')).toEqual(
       {

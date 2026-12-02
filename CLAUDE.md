@@ -64,10 +64,10 @@ Ask before changing the data model outside the current feature's scope.
 2. Screenshots — HTF/MTF/LTF/outcome image slots, paste/drag upload, WebP compression. _(built)_
 3. Trade list and calendar — filters, sort, month view. _(built)_
 4. FTMO CSV import — MetriX export, auto-match to journaled trades. _(built)_
-5. MT5 auto-sync — read-only EA posting to a Vercel ingest endpoint. _(built)_
+5. MT5 auto-sync — _(removed 2026-12-02; MetriX CSV import covers it)_
 6. Reports — MetriX-style and process stats, live vs. backtest. _(built)_
 7. Keep journal import — parser plus a review screen. _(built)_
-8. AI review — small on-demand version. _(built)_
+8. AI review — copy a period for Claude, paste the reply back (no API). _(built)_
 
 "Built" means merged to `develop` and awaiting the user's end-to-end test; see
 `docs/CONTEXT.md` → Done so far for what's still on their side.
@@ -78,7 +78,5 @@ Ask before changing the data model outside the current feature's scope.
   import parsing and matching, Keep parsing. No React, no Supabase.
 - `src/data/` — react-query hooks over supabase-js; `src/data/types.ts` mirrors the tables.
 - `src/features/<area>/` — pages and their components; `src/ui/` — shared components.
-- `api/` — Vercel functions (`mt5/ingest`, `review`); `src/server/` — their pure helpers.
 - `supabase/migrations/` — SQL, applied in filename order; `supabase/migrations.test.ts` runs
   them all on PGlite with RLS checks.
-- `mt5/` — the read-only Expert Advisor.
