@@ -360,10 +360,12 @@ export function validate(d: TradeDraft): string[] {
 }
 
 /**
- * New trades must be A+: every setup check ticked. Kept out of `validate` so the Keep import and
- * edits to older trades can still carry the misses they were journaled with.
+ * New trades must be A+ (every setup check ticked) and name their killzone. Kept out of
+ * `validate` so the Keep import and edits to older trades keep what they were journaled with.
  */
-export function checklistErrors(d: TradeDraft): string[] {
+export function newTradeErrors(d: TradeDraft): string[] {
+  const errors: string[] = [];
+  if (!d.killzone) errors.push('Pick the killzone.');
   const unchecked = missedChecks({
     check_bias: d.checkBias,
     check_poi: d.checkPoi,
@@ -371,9 +373,10 @@ export function checklistErrors(d: TradeDraft): string[] {
     check_killzone: d.checkKillzone,
     check_rr: d.checkRr,
   });
-  return unchecked.length
-    ? [`Only A+ setups go in: tick every setup check (missing: ${unchecked.join(', ')}).`]
-    : [];
+  if (unchecked.length) {
+    errors.push(`Only A+ setups go in: tick every setup check (missing: ${unchecked.join(', ')}).`);
+  }
+  return errors;
 }
 
 const text = (s: string) => (s.trim() === '' ? null : s.trim());
