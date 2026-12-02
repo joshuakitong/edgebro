@@ -22,10 +22,9 @@ HTF/MTF/LTF chart slots, review/reflection, mistakes, and entry/exit emotions on
   branch, in one autonomous run the user asked for; they test everything once at the end. Each
   feature has its own spec in `docs/features/` and its own PR into `develop`. One PR
   `develop` → `main` carries the lot.
-- **Not yet done on the user's side:** apply migrations `20261130100000` … `20261130180000` to
-  `edgebro-dev` (then `edgebro-prod` after testing), add `ANTHROPIC_API_KEY` (AI review) to
-  Vercel. MT5 sync was removed on 2026-12-02. See "Applying
-  migrations" below.
+- **Server keys:** none. MT5 sync was removed and the AI review moved off the API on
+  2026-12-02/03, so Vercel needs no `SUPABASE_SECRET_KEY` or `ANTHROPIC_API_KEY`. New migrations
+  still go to `edgebro-dev` first, then `edgebro-prod`; see "Applying migrations" below.
 
 ## Applying migrations
 
@@ -62,12 +61,12 @@ Dev first; prod only after testing, per the workflow rules.
 - **Accounts follow the mode:** backtest-type accounts appear only under Backtest, every other
   type only under Live (filters, including Journal's, and the New entry dialog). The calendar week starts on Sunday.
 - **Killzone and POI type are stored as label text**, so renaming a preset doesn't rewrite history.
-- **Server code** (`api/`, `src/server/`, `src/domain/import`, `src/domain/stats|reports`) uses
-  `.js` import specifiers so it runs under plain Node ESM on Vercel.
+- **Domain code** (`src/domain/import`, `src/domain/stats|reports|review`) uses `.js` import
+  specifiers, left from when Vercel functions imported it; there are no functions now.
 - **MetriX CSV**: semicolon-separated, `Ticket;Open;Type;Volume;Symbol;Price;SL;TP;Close;Price;…`
   (confirmed on a real export); its time zone isn't documented, so the import asks.
-- **AI review** uses Claude Opus 5.5 at high effort with JSON-schema output and the server-side
-  refusal fallback; it runs as the signed-in user, so no secret Supabase key is involved.
+- **AI review** runs on the user's Claude plan, not the API: the Review page copies a prompt
+  (instructions + the period's trades) for a Claude chat, and saves the JSON reply pasted back.
 - **Supabase:** two projects, `edgebro-dev` and `edgebro-prod` (Singapore). Google provider
   enabled in both, sharing one Google "Web application" OAuth client whose redirect URIs are
   both Supabase callback URLs.

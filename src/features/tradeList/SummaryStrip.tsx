@@ -7,7 +7,11 @@ import { rTone } from '../trades/tradeStyle';
 export function SummaryStrip({ s }: { s: Summary }) {
   return (
     <Card className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
-      <Metric label="Trades" value={s.count} sub={`${s.open} open · ${s.cancelled} cancelled`} />
+      <Metric
+        label="Trades"
+        value={s.count}
+        sub={`${s.open} open · ${s.cancelled} cancelled · ${s.missed} missed`}
+      />
       <Metric
         label="Win rate"
         value={s.winRate != null ? `${s.winRate}%` : '-'}

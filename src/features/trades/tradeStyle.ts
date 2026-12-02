@@ -8,6 +8,7 @@ export const RESULT_TONE: Record<Result, ChipTone> = {
   partial_sl: 'loss',
   full_sl: 'loss',
   cancelled: 'neutral',
+  missed: 'neutral',
 };
 
 export const GRADE_CLASS: Record<Grade, string> = {

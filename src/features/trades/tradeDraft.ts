@@ -13,6 +13,7 @@ import {
   rFromResult,
   riskAmount,
   riskReward,
+  isFilled,
   rMultiple,
   slDistanceForRisk,
   slFromDistance,
@@ -312,7 +313,7 @@ export function derive(d: TradeDraft, initialSl: number | null = null): Derived 
   }
   if (rr != null && rr < 2) warnings.push(`RR is ${rr}, under 2.`);
 
-  const filled = d.result !== 'cancelled';
+  const filled = isFilled(d.result);
   const exit = filled ? parseNumber(d.exitPrice) : null;
   const riskSl = initialSl ?? sl;
   let rComputed: number | null = null;

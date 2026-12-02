@@ -34,6 +34,7 @@ const RESULT_VALUES: ResultFilter[] = [
   'partial_sl',
   'full_sl',
   'cancelled',
+  'missed',
 ];
 const GRADE_VALUES: Grade[] = ['A+', 'A', 'B', 'C', 'F'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

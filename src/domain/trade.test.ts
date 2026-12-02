@@ -119,6 +119,7 @@ describe('results', () => {
     expect(outcomeOf('partial_sl')).toBe('loss');
     expect(outcomeOf('be')).toBe('breakeven');
     expect(outcomeOf('cancelled')).toBe('cancelled');
+    expect(outcomeOf('missed')).toBe('missed');
   });
 
   it('gives a default R where the result alone decides it', () => {
@@ -133,7 +134,10 @@ describe('results', () => {
 describe('slDistanceForRisk', () => {
   it('sizes the SL so the lot risks the chosen share of the balance', () => {
     expect(slDistanceForRisk(100000, 1, 1)).toBe(10);
-    expect(slDistanceForRisk(100000, 1, 0.67)).toBe(14.93);
+    expect(slDistanceForRisk(100000, 1, 0.67)).toBe(15);
+    expect(slDistanceForRisk(100000, 1, 1.33)).toBe(7.5);
+    expect(slDistanceForRisk(100000, 1, 0.8)).toBe(12.5);
+    expect(slDistanceForRisk(100000, 1, 0.7)).toBe(14.29);
     expect(slDistanceForRisk(100000, 0.5, 1)).toBe(5);
   });
 

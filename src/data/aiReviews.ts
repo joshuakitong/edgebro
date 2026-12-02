@@ -1,4 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  MAX_REVIEW_TRADES,
+  MIN_REVIEW_TRADES,
+  parseReview,
+  REVIEW_SELECT,
+  reviewPrompt,
+  toReviewTrade,
+  type ReviewRow,
+} from '../domain/review';
 import { supabase } from '../lib/supabase';
 import { unwrap } from './queryClient';
 import type { AiReview } from './types';
@@ -17,31 +26,62 @@ export function useAiReviews() {
   });
 }
 
-export function useRunReview() {
+export interface ReviewPeriod {
+  from: string | null;
+  to: string | null;
+  mode: 'live' | 'backtest';
+  account: string | null;
+}
+
+export interface PreparedReview extends ReviewPeriod {
+  prompt: string;
+  tradeCount: number;
+}
+
+/** Loads the period's trades and builds the message to paste into Claude. */
+export async function prepareReview(period: ReviewPeriod): Promise<PreparedReview> {
+  let q = supabase
+    .from('trades')
+    .select(REVIEW_SELECT)
+    .eq('trading_day.is_backtest', period.mode === 'backtest')
+    .limit(1000);
+  if (period.account) q = q.eq('trading_day.account_id', period.account);
+  if (period.from) q = q.gte('trading_day.date', period.from);
+  if (period.to) q = q.lte('trading_day.date', period.to);
+  const [trades, tags] = await Promise.all([q, supabase.from('tags').select('id, kind, label')]);
+  const rows = unwrap(trades) as unknown as ReviewRow[];
+  if (rows.length < MIN_REVIEW_TRADES) {
+    throw new Error(`Pick a period with at least ${MIN_REVIEW_TRADES} trades.`);
+  }
+  const byId = new Map(
+    (unwrap(tags) as { id: string; kind: string; label: string }[]).map((t) => [t.id, t]),
+  );
+  const prompt = reviewPrompt(rows.map(toReviewTrade), (id) => byId.get(id), period);
+  return { ...period, prompt, tradeCount: Math.min(rows.length, MAX_REVIEW_TRADES) };
+}
+
+/** Saves Claude's pasted reply for the period it was prepared for. */
+export function useSaveReview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: {
-      from: string | null;
-      to: string | null;
-      mode: 'live' | 'backtest';
-      account: string | null;
-    }) => {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error('Sign in again.');
-      const res = await fetch('/api/review', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-        body: JSON.stringify(body),
-      });
-      const payload = (await res.json().catch(() => null)) as {
-        id?: string;
-        error?: string;
-      } | null;
-      if (!res.ok || !payload?.id) {
-        throw new Error(payload?.error ?? `Review failed (${res.status}).`);
-      }
-      return payload.id;
+    mutationFn: async ({ prepared, reply }: { prepared: PreparedReview; reply: string }) => {
+      const review = parseReview(reply);
+      const saved = unwrap(
+        await supabase
+          .from('ai_reviews')
+          .insert({
+            account_id: prepared.account,
+            is_backtest: prepared.mode === 'backtest',
+            period_from: prepared.from,
+            period_to: prepared.to,
+            trade_count: prepared.tradeCount,
+            model: 'Claude (pasted)',
+            content: review,
+          })
+          .select('id')
+          .single(),
+      ) as { id: string };
+      return saved.id;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['ai_reviews'] }),
   });

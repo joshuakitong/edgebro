@@ -506,10 +506,10 @@ function OutcomeSection({ draft, set, derived, dayDate }: TradeFormProps) {
           </Chip>
         ))}
       </div>
-      {draft.result === 'cancelled' ? (
+      {draft.result === 'cancelled' || draft.result === 'missed' ? (
         <p className="text-xs text-muted">
-          No fill. The plan, screenshots and journals stay; it counts in the cancelled tally, never
-          in win rate.
+          {draft.result === 'missed' ? 'Not taken.' : 'No fill.'} The plan, screenshots and journals
+          stay; it counts in the {draft.result} tally, never in win rate.
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">

@@ -1,8 +1,9 @@
 export type Direction = 'buy' | 'sell';
 export type OrderType = 'market' | 'buy_limit' | 'sell_limit';
 export type Bias = 'bullish' | 'bearish' | 'consolidating';
-export type Result = 'full_tp' | 'partial_tp' | 'be' | 'partial_sl' | 'full_sl' | 'cancelled';
-export type Outcome = 'win' | 'loss' | 'breakeven' | 'cancelled';
+export type Result =
+  'full_tp' | 'partial_tp' | 'be' | 'partial_sl' | 'full_sl' | 'cancelled' | 'missed';
+export type Outcome = 'win' | 'loss' | 'breakeven' | 'cancelled' | 'missed';
 export type Grade = 'A+' | 'A' | 'B' | 'C' | 'F';
 
 export interface SymbolSpec {
@@ -40,6 +41,7 @@ export const RESULTS: Record<Result, string> = {
   partial_sl: 'Partial SL',
   full_sl: 'Full SL',
   cancelled: 'Cancelled',
+  missed: 'Missed',
 };
 
 export const DEFAULT_RISK_PERCENT = 1;
@@ -177,7 +179,14 @@ export function outcomeOf(result: Result): Outcome {
       return 'breakeven';
     case 'cancelled':
       return 'cancelled';
+    case 'missed':
+      return 'missed';
   }
+}
+
+/** Cancelled and missed setups never had a fill: no exit, P&L or R, and no win rate. */
+export function isFilled(result: Result | null): boolean {
+  return result !== 'cancelled' && result !== 'missed';
 }
 
 export function rFromResult(result: Result, rr: number | null): number | null {
@@ -202,5 +211,10 @@ export function slDistanceForRisk(
 ): number | null {
   if (!(balance > 0) || !(riskPercent > 0) || !(lots > 0)) return null;
   const spec = specFor(symbol);
-  return round((balance * riskPercent) / 100 / (lots * spec.contractSize), spec.digits);
+  const exact = (balance * riskPercent) / 100 / (lots * spec.contractSize);
+  // Quick-pick lots like 0.67 and 1.33 stand for 2/3 and 4/3: snap to the nearest $0.50 when
+  // within 1%, so they give 15 and 7.5 rather than 14.93 and 7.52.
+  const snapped = Math.round(exact * 2) / 2;
+  if (snapped > 0 && Math.abs(snapped - exact) / exact <= 0.01) return snapped;
+  return round(exact, spec.digits);
 }

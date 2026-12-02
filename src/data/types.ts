@@ -158,6 +158,6 @@ export interface AiReview {
   period_to: string | null;
   trade_count: number;
   model: string;
-  content: import('../server/review').Review;
+  content: import('../domain/review').Review;
   created_at: string;
 }

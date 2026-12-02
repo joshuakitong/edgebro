@@ -14,21 +14,21 @@ In scope for v1: trading days, trades (live, backtest), check-ins, screenshots, 
 
 ## Decisions locked
 
-| Area        | Decision                                                                                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------- |
-| Frontend    | React + Vite + TypeScript, responsive (desktop first, usable on phone)                                              |
-| Backend     | Supabase (Postgres, Auth, Storage, row-level security); Vercel serverless functions only for the AI review endpoint |
-| Hosting     | Vercel, auto-deploy from `main`, preview deploys per branch                                                         |
-| Auth        | Google sign-in through Supabase Auth, locked to joshuakitong@gmail.com (allowlist check plus RLS)                   |
-| Repo        | New repo `edgebro` on the personal GitHub account, not the org; private                                             |
-| Trade types | Live, Backtest (checkbox, asks for date and time), Cancelled (result status)                                        |
-| Emotions    | Preset tags, no intensity score; captured pre-trade, per check-in, post-trade; live trades only                     |
-| Stats       | Live and backtest always kept separate                                                                              |
-| Accounts    | Each trade tagged to an account; new entries default to the most recent entry's account                             |
-| Screenshots | Image uploads: HTF, MTF, LTF under the plan; one outcome image with a chosen timeframe                              |
-| Time        | Stored in UTC; shown in Philippine time with NY time alongside                                                      |
-| Instrument  | Multi-symbol ready, XAUUSD as the default                                                                           |
-| UI          | Tailwind CSS, dark theme only, clean and simple; every feature ships its own UI/UX, not a later polish pass         |
+| Area        | Decision                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Frontend    | React + Vite + TypeScript, responsive (desktop first, usable on phone)                                                   |
+| Backend     | Supabase (Postgres, Auth, Storage, row-level security); no serverless functions (the AI review runs in your Claude chat) |
+| Hosting     | Vercel, auto-deploy from `main`, preview deploys per branch                                                              |
+| Auth        | Google sign-in through Supabase Auth, locked to joshuakitong@gmail.com (allowlist check plus RLS)                        |
+| Repo        | New repo `edgebro` on the personal GitHub account, not the org; private                                                  |
+| Trade types | Live, Backtest (checkbox, asks for date and time), Cancelled (result status)                                             |
+| Emotions    | Preset tags, no intensity score; captured pre-trade, per check-in, post-trade; live trades only                          |
+| Stats       | Live and backtest always kept separate                                                                                   |
+| Accounts    | Each trade tagged to an account; new entries default to the most recent entry's account                                  |
+| Screenshots | Image uploads: HTF, MTF, LTF under the plan; one outcome image with a chosen timeframe                                   |
+| Time        | Stored in UTC; shown in Philippine time with NY time alongside                                                           |
+| Instrument  | Multi-symbol ready, XAUUSD as the default                                                                                |
+| UI          | Tailwind CSS, dark theme only, clean and simple; every feature ships its own UI/UX, not a later polish pass              |
 
 ## Journal entry
 
@@ -218,7 +218,7 @@ Nine phases, each shippable on its own; Phases 0–3 replace Keep, 4–5 connect
 - Weekly or on-demand review of journaled trades for repeated mistakes and blind spots.
 - Scoped separately when you're ready.
 
-**Status: built (small on-demand version), awaiting your test** — feature 17. Needs `ANTHROPIC_API_KEY` in Vercel, or in `.env.local` to run it with `npm run dev`.
+**Status: built, awaiting your test** — feature 17. Runs on your Claude plan: Copy for Claude, paste into a chat, paste the reply back. No API key.
 
 ## FTMO and MT5 connection
 
@@ -272,8 +272,7 @@ None right now; every answer so far is folded into the sections above. New quest
 
 Agreed for later (2026-12-02); each gets its own spec before it's built.
 
-1. **Missed setups:** journaled like any trade, with a new result "Missed" right after
-   "Cancelled".
+1. ~~**Missed setups**~~: done 2026-12-03, result "Missed" after "Cancelled".
 2. **Daily plan / pre-market analysis checklist:** where it lives in the app is still open;
    discuss the spec when it's picked up.
 3. **Export and backup** of the whole journal.

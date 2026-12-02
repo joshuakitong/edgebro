@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildReviewInput, MAX_REVIEW_TRADES, parseReview, type ReviewTrade } from './review';
+import {
+  buildReviewInput,
+  MAX_REVIEW_TRADES,
+  parseReview,
+  reviewPrompt,
+  type ReviewTrade,
+} from './review';
 
 const all = {
   check_bias: true,
@@ -86,12 +92,28 @@ describe('parseReview', () => {
     focus_next: 'f',
   };
 
-  it('accepts the schema shape', () => {
+  it('accepts the shape, with or without a code fence and text around it', () => {
     expect(parseReview(JSON.stringify(ok))).toEqual(ok);
+    const fence = '`'.repeat(3);
+    const fenced = `Here you go:\n${fence}json\n${JSON.stringify(ok, null, 2)}\n${fence}\n`;
+    expect(parseReview(fenced)).toEqual(ok);
   });
 
   it('rejects anything else', () => {
-    expect(() => parseReview(JSON.stringify({ ...ok, strengths: [1] }))).toThrow(/expected shape/);
-    expect(() => parseReview('not json')).toThrow();
+    expect(() => parseReview(JSON.stringify({ ...ok, strengths: [1] }))).toThrow(/review's shape/);
+    expect(() => parseReview('not json')).toThrow(/JSON object/);
+    expect(() => parseReview('{ nope }')).toThrow(/valid JSON/);
+  });
+});
+
+describe('reviewPrompt', () => {
+  it('puts the instructions and the reply format before the trades', () => {
+    const text = reviewPrompt([trade({})], tag, {
+      from: '2026-11-01',
+      to: '2026-11-07',
+      mode: 'live',
+    });
+    expect(text.indexOf('Find what repeats')).toBeLessThan(text.indexOf('Period: 2026-11-01'));
+    expect(text).toContain('"focus_next": "string"');
   });
 });
