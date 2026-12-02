@@ -320,7 +320,7 @@ function Report({
 
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">Process</h2>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="gap-4 lg:columns-2">
           {groups.map((g) => (
             <GroupTable key={g.title} title={g.title} rows={g.rows} empty={g.empty} />
           ))}
