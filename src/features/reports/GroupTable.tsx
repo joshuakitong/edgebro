@@ -14,7 +14,7 @@ export function GroupTable({
   const maxAbs = Math.max(0.01, ...rows.map((r) => Math.abs(r.totalR)));
 
   return (
-    <Card flush className="flex flex-col overflow-hidden">
+    <Card flush className="mb-4 flex break-inside-avoid flex-col overflow-hidden">
       <h3 className="px-4 pt-4 pb-2 font-semibold sm:px-5">{title}</h3>
       {rows.length === 0 ? (
         <p className="px-4 pb-4 text-muted sm:px-5">{empty}</p>
