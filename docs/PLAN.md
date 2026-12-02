@@ -260,10 +260,22 @@ Do these in order before the first Claude Code session; steps 2–6 take about a
 - [x] **5. Vercel:** sign in with the same GitHub account; you'll import `edgebro` after its first commit.
 - [x] **6. Claude Code:** install it if needed, clone `edgebro`, and add this plan as `docs/PLAN.md`.
 - [x] **7. First session:** open Claude Code in the repo and use the session opener above to plan Phase 0's first feature.
-- [ ] **Later, before Phase 5:** ask FTMO support whether a read-only journaling EA is fine on the challenge account.
+- [x] ~~**Later, before Phase 5:** ask FTMO support about the EA~~ (MT5 sync removed 2026-12-02).
 
 No secrets go in chat or in the repo; they go into Supabase, Google Cloud and Vercel settings only.
 
 ## Open questions
 
 None right now; every answer so far is folded into the sections above. New questions get added here as features are planned.
+
+## Backlog
+
+Agreed for later (2026-12-02); each gets its own spec before it's built.
+
+1. **Missed setups:** journaled like any trade, with a new result "Missed" right after
+   "Cancelled".
+2. **Daily plan / pre-market analysis checklist:** where it lives in the app is still open;
+   discuss the spec when it's picked up.
+3. **Export and backup** of the whole journal.
+4. **Economic calendar** (ForexFactory's weekly feed, collected into our own table), likely one of
+   the pre-market checklist items, so build it with or after item 2.
