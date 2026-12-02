@@ -414,7 +414,9 @@ function ChecklistSection({ draft, set, derived }: TradeFormProps) {
         })}
       </div>
       {derived.missed.length > 0 && (
-        <p className="text-xs text-muted">Missed: {derived.missed.join(', ')}</p>
+        <p className="text-xs text-muted">
+          A new trade needs every check (A+ only). Missing: {derived.missed.join(', ')}
+        </p>
       )}
     </Section>
   );
