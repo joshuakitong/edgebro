@@ -359,6 +359,23 @@ export function validate(d: TradeDraft): string[] {
   return errors;
 }
 
+/**
+ * New trades must be A+: every setup check ticked. Kept out of `validate` so the Keep import and
+ * edits to older trades can still carry the misses they were journaled with.
+ */
+export function checklistErrors(d: TradeDraft): string[] {
+  const unchecked = missedChecks({
+    check_bias: d.checkBias,
+    check_poi: d.checkPoi,
+    check_entry_model: d.checkEntryModel,
+    check_killzone: d.checkKillzone,
+    check_rr: d.checkRr,
+  });
+  return unchecked.length
+    ? [`Only A+ setups go in: tick every setup check (missing: ${unchecked.join(', ')}).`]
+    : [];
+}
+
 const text = (s: string) => (s.trim() === '' ? null : s.trim());
 
 export function toColumns(
