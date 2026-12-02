@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Tag, TradeDetail } from '../../data/types';
 import {
-  checklistErrors,
+  newTradeErrors,
   derive,
   draftFromTrade,
   levelDistText,
@@ -38,17 +38,19 @@ describe('derive', () => {
     expect(validate(draft({ orderType: 'market', entry: '4000' }))).toContain('Pick Buy or Sell.');
   });
 
-  it('lets a new trade in only when every setup check is ticked', () => {
+  it('lets a new trade in only with a killzone and every setup check ticked', () => {
     const allTicked = {
+      killzone: 'NY AM',
       checkBias: true,
       checkPoi: true,
       checkEntryModel: true,
       checkKillzone: true,
       checkRr: true,
     };
-    expect(checklistErrors(draft(allTicked))).toEqual([]);
-    const [err] = checklistErrors(draft({ ...allTicked, checkRr: false, checkPoi: false }));
+    expect(newTradeErrors(draft(allTicked))).toEqual([]);
+    const [err] = newTradeErrors(draft({ ...allTicked, checkRr: false, checkPoi: false }));
     expect(err).toContain('High-probability POI, RR of 2 or more');
+    expect(newTradeErrors(draft({ ...allTicked, killzone: null }))).toEqual(['Pick the killzone.']);
   });
 
   it('turns Keep-style distances into prices (sell 4000, SL 10, TP 20)', () => {
