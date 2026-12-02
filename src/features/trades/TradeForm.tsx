@@ -371,7 +371,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
         )}
       </Field>
 
-      <Field label="Killzone">
+      <Field label="Killzone (required)">
         {() => (
           <TagPicker
             kind="killzone"

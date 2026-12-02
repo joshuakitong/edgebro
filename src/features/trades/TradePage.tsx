@@ -21,7 +21,7 @@ import {
   newDraft,
   toColumns,
   validate,
-  checklistErrors,
+  newTradeErrors,
   type DistUnit,
   type TradeDraft,
 } from './tradeDraft';
@@ -122,7 +122,7 @@ export function TradeEditor({
   }
 
   async function submit() {
-    const problems = [...validate(draft), ...(trade ? [] : checklistErrors(draft))];
+    const problems = [...validate(draft), ...(trade ? [] : newTradeErrors(draft))];
     if (problems.length) {
       setErrors(problems);
       return;
