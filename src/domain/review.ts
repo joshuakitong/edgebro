@@ -24,7 +24,7 @@ export interface Review {
 
 const FENCE = '```';
 
-export const REVIEW_INSTRUCTIONS = `Review my XAUUSD trading journal for the period below. I day-trade the NY session on an FTMO prop account, mostly limit entries off 15m POIs with a liquidity sweep plus market shift entry model, set-and-forget with scheduled check-ins. Each trade carries a setup checklist (bias alignment, POI, entry model, inside a killzone, RR >= 2) that grades it A+ to F, plus entry model, confluence, mistake, trade management and emotion tags and free-text journals. "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
+export const REVIEW_INSTRUCTIONS = `Review my XAUUSD trading journal for the period below. I day-trade the NY session on an FTMO prop account, mostly limit entries off 15m POIs with a liquidity sweep plus market shift entry model, set-and-forget with scheduled check-ins. Each trade carries a setup checklist (bias alignment, POI, entry model, inside a killzone, RR >= 2) that grades it A+ to F, plus entry model, confluence, mistake, trade management and emotion tags and free-text journals. On live days I also write an end-of-day review (discipline, psychology and technical scores out of 10, lessons and a journal); it follows that day's last trade. "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
 
 Find what repeats. A point belongs in the review only if the trades show it at least twice; cite the trades by their dates (and times when two share a day) in the evidence. Prefer process over outcome: a losing A+ trade that followed the plan is fine, a winning trade that broke it is a warning. Look for links I may not see, such as an emotion that precedes a mistake, a killzone or POI type that underperforms, check-ins that lead to moved stops, missed setups that would have worked, or ratings that don't predict results.
 
@@ -71,16 +71,33 @@ export interface ReviewRow {
   trade_tags: { tag_id: string }[];
   journal_emotions: { tag_id: string; phase: string }[];
   trade_checkins: { body: string | null; at: string }[];
-  trading_day: { date: string };
+  trading_day: {
+    id: string;
+    date: string;
+    eod_discipline: number | null;
+    eod_psychology: number | null;
+    eod_technical: number | null;
+    eod_lessons: string | null;
+    eod_journal: string | null;
+  };
 }
 
 export const REVIEW_SELECT =
-  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(date, is_backtest, account_id)';
+  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(id, date, is_backtest, account_id, eod_discipline, eod_psychology, eod_technical, eod_lessons, eod_journal)';
 
 export function toReviewTrade(r: ReviewRow): ReviewTrade {
+  const d = r.trading_day;
   return {
     id: r.id,
-    date: r.trading_day.date,
+    date: d.date,
+    dayId: d.id,
+    endOfDay: {
+      discipline: d.eod_discipline,
+      psychology: d.eod_psychology,
+      technical: d.eod_technical,
+      lessons: d.eod_lessons,
+      journal: d.eod_journal,
+    },
     opened_at: r.opened_at,
     closed_at: r.closed_at,
     entry: r.entry,
@@ -142,7 +159,18 @@ const KIND_NAMES: Record<string, string> = {
   management: 'management',
 };
 
+/** The day's own end-of-day review (live days only); every trade of the day carries it. */
+export interface EndOfDay {
+  discipline: number | null;
+  psychology: number | null;
+  technical: number | null;
+  lessons: string | null;
+  journal: string | null;
+}
+
 export interface ReviewTrade extends ReportTrade {
+  dayId?: string;
+  endOfDay?: EndOfDay;
   direction: string;
   order_type: string;
   pre_journal: string | null;
@@ -195,9 +223,33 @@ export function buildReviewInput(
       t.post_journal ? `post: ${clip(t.post_journal, 400)}` : '',
       t.notes ? `notes: ${clip(t.notes, 200)}` : '',
     ];
-    return lines.filter(Boolean).join('\n');
+    const block = lines.filter(Boolean).join('\n');
+    const next = rows[i + 1];
+    const lastOfDay = !next || (next.dayId ?? next.date) !== (t.dayId ?? t.date);
+    const eod = lastOfDay ? endOfDayText(t.date, t.endOfDay) : '';
+    return eod ? `${block}\n\n${eod}` : block;
   });
   return `${head}\n\n${body.join('\n\n')}`;
+}
+
+/** The day's end-of-day block, or '' when nothing was filled in. */
+export function endOfDayText(date: string, e: EndOfDay | undefined): string {
+  if (!e) return '';
+  const scores = (
+    [
+      ['discipline', e.discipline],
+      ['psychology', e.psychology],
+      ['technical', e.technical],
+    ] as const
+  )
+    .filter(([, v]) => v != null)
+    .map(([k, v]) => `${k} ${v}/10`);
+  const lines = [
+    scores.length ? `scores: ${scores.join(', ')}` : '',
+    e.lessons ? `lessons: ${clip(e.lessons, 400)}` : '',
+    e.journal ? `journal: ${clip(e.journal, 600)}` : '',
+  ].filter(Boolean);
+  return lines.length ? [`End of day ${date}`, ...lines].join('\n') : '';
 }
 
 /** The whole message to paste into Claude: instructions, then the trades. */
