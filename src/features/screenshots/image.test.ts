@@ -36,14 +36,10 @@ describe('image helpers', () => {
 });
 
 describe('slotLabel', () => {
-  it('names plan slots by the day timeframes', async () => {
+  it('names a slot with its timeframe', async () => {
     const { slotLabel } = await import('./image');
-    const day = { htf_tf: '4h', mtf_tf: '1h', ltf_tf: '5m' };
-    expect(['htf', 'mtf', 'ltf', 'outcome'].map((s) => slotLabel(s as never, day))).toEqual([
-      'HTF · 4h',
-      'MTF · 1h',
-      'LTF · 5m',
-      'Outcome',
-    ]);
+    expect(slotLabel('htf', '4h')).toBe('HTF · 4h');
+    expect(slotLabel('outcome', '15m')).toBe('Outcome · 15m');
+    expect(slotLabel('ltf', null)).toBe('LTF');
   });
 });

@@ -50,6 +50,10 @@ export interface TradeDraft {
   tradeBias: Bias | null;
   poiTf: string;
   outcomeTf: string;
+  /** Timeframes of the HTF/MTF/LTF chart slots. */
+  htfTf: string;
+  mtfTf: string;
+  ltfTf: string;
   poiType: string | null;
   poiNote: string;
   secondaryPoiIds: string[];
@@ -101,6 +105,9 @@ export function newDraft(
     tradeBias: null,
     poiTf: '15m',
     outcomeTf: '15m',
+    htfTf: '4h',
+    mtfTf: '1h',
+    ltfTf: '15m',
     poiType: null,
     poiNote: '',
     secondaryPoiIds: [],
@@ -154,6 +161,9 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     tradeBias: t.trade_bias,
     poiTf: t.poi_tf ?? '',
     outcomeTf: t.outcome_tf ?? '15m',
+    htfTf: t.htf_chart_tf ?? '4h',
+    mtfTf: t.mtf_chart_tf ?? '1h',
+    ltfTf: t.ltf_chart_tf ?? '15m',
     poiType: t.poi_type,
     poiNote: t.poi_note ?? '',
     secondaryPoiIds: linked('secondary_poi'),
@@ -402,6 +412,9 @@ export function toColumns(
     trade_bias: d.tradeBias,
     poi_tf: text(d.poiTf),
     outcome_tf: text(d.outcomeTf),
+    htf_chart_tf: text(d.htfTf),
+    mtf_chart_tf: text(d.mtfTf),
+    ltf_chart_tf: text(d.ltfTf),
     poi_type: d.poiType,
     poi_note: text(d.poiNote),
     entry_model: text(d.entryModel),

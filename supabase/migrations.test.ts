@@ -667,3 +667,33 @@ describe('liquidity POI tags', () => {
     await old.close();
   }, 60_000);
 });
+
+describe('chart timeframes on the trade', () => {
+  it('copies each plan chart timeframe onto its trade', async () => {
+    const MIGRATION = '20261210100000_chart_timeframes.sql';
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('M', 'personal') returning id",
+      );
+      const day = await tx.query<{ id: string }>(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-12') returning id",
+        [acc.rows[0].id],
+      );
+      const trade = await tx.query<{ id: string }>(
+        "insert into public.trades (trading_day_id, order_type, direction) values ($1, 'market', 'buy') returning id",
+        [day.rows[0].id],
+      );
+      await tx.query(
+        "insert into public.screenshots (trade_id, slot, timeframe, storage_path) values ($1, 'htf', 'D', $2), ($1, 'ltf', '5m', $3)",
+        [trade.rows[0].id, `${OWNER.id}/t/htf.webp`, `${OWNER.id}/t/ltf.webp`],
+      );
+    });
+    await applyMigration(old, MIGRATION);
+    const rows = await old.query(
+      'select htf_chart_tf, mtf_chart_tf, ltf_chart_tf from public.trades',
+    );
+    expect(rows.rows).toEqual([{ htf_chart_tf: 'D', mtf_chart_tf: null, ltf_chart_tf: '5m' }]);
+    await old.close();
+  }, 60_000);
+});
