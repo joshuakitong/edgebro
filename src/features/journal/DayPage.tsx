@@ -171,7 +171,7 @@ function DayView({ day }: { day: TradingDay }) {
         </div>
       </Card>
 
-      <DayTrades day={day} />
+      {!merged.no_trade && <DayTrades day={day} />}
       {!day.is_backtest && <EndOfDay day={day} />}
     </div>
   );
