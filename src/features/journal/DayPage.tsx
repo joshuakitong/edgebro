@@ -8,7 +8,8 @@ import { formatDay } from '../../domain/time';
 import { parseNumber } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
-import { Field, Input, Textarea } from '../../ui/fields';
+import { Field, Input, Select, Textarea } from '../../ui/fields';
+import { CHART_TIMEFRAMES } from '../screenshots/image';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/states';
 import { TradeRow } from '../trades/TradeRow';
 import { BiasPicker } from './BiasPicker';
@@ -81,12 +82,16 @@ function DayView({ day }: { day: TradingDay }) {
             <div key={r.name} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
               <div className="flex items-center gap-2 sm:w-36">
                 <span className="w-9 text-xs font-medium text-muted">{r.name}</span>
-                <Input
+                <Select
                   aria-label={`${r.name} timeframe`}
                   value={merged[r.tfKey]}
                   onChange={(e) => set(r.tfKey, e.target.value)}
-                  className="h-8 w-16 text-center"
-                />
+                  className="h-8 w-20"
+                >
+                  {timeframeOptions(merged[r.tfKey]).map((tf) => (
+                    <option key={tf}>{tf}</option>
+                  ))}
+                </Select>
               </div>
               <BiasPicker
                 label={`${r.name} bias`}
@@ -256,4 +261,9 @@ function EndOfDay({ day }: { day: TradingDay }) {
       </div>
     </Card>
   );
+}
+
+/** The chart timeframes, plus a day's older free-text value so it still shows. */
+function timeframeOptions(current: string): string[] {
+  return CHART_TIMEFRAMES.includes(current) ? CHART_TIMEFRAMES : [current, ...CHART_TIMEFRAMES];
 }
