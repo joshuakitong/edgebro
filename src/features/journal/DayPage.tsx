@@ -5,6 +5,7 @@ import { useDayTrades } from '../../data/trades';
 import { useDeleteDay, useTradingDay, useUpdateDay } from '../../data/tradingDays';
 import type { TradingDay, TradingDayPatch } from '../../data/types';
 import { formatDay } from '../../domain/time';
+import { parseNumber } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Field, Input, Textarea } from '../../ui/fields';
@@ -118,6 +119,7 @@ function DayView({ day }: { day: TradingDay }) {
       </Card>
 
       <DayTrades day={day} />
+      {!day.is_backtest && <EndOfDay day={day} />}
     </div>
   );
 }
@@ -152,5 +154,106 @@ function DayTrades({ day }: { day: TradingDay }) {
         </Card>
       )}
     </section>
+  );
+}
+
+const SCORES = [
+  { key: 'eod_discipline', label: 'Discipline' },
+  { key: 'eod_psychology', label: 'Psychology' },
+  { key: 'eod_technical', label: 'Technical' },
+] as const;
+
+type ScoreKey = (typeof SCORES)[number]['key'];
+
+/** A 0–10 score as typed: blank is fine, anything else must be a number in range. */
+function scoreError(text: string): string | null {
+  if (!text.trim()) return null;
+  const n = parseNumber(text);
+  return n == null || n < 0 || n > 10 ? 'Enter 0 to 10.' : null;
+}
+
+function EndOfDay({ day }: { day: TradingDay }) {
+  const update = useUpdateDay(day.id);
+  const initial = () => ({
+    eod_discipline: day.eod_discipline?.toString() ?? '',
+    eod_psychology: day.eod_psychology?.toString() ?? '',
+    eod_technical: day.eod_technical?.toString() ?? '',
+    eod_lessons: day.eod_lessons ?? '',
+    eod_journal: day.eod_journal ?? '',
+  });
+  const [form, setForm] = useState(initial);
+  const saved = initial();
+  const dirty = (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k] !== saved[k]);
+  const invalid = SCORES.some((s) => scoreError(form[s.key]));
+
+  async function save() {
+    const score = (k: ScoreKey) => (form[k].trim() ? parseNumber(form[k]) : null);
+    const next = await update.mutateAsync({
+      eod_discipline: score('eod_discipline'),
+      eod_psychology: score('eod_psychology'),
+      eod_technical: score('eod_technical'),
+      eod_lessons: form.eod_lessons.trim() || null,
+      eod_journal: form.eod_journal.trim() || null,
+    });
+    setForm({
+      eod_discipline: next.eod_discipline?.toString() ?? '',
+      eod_psychology: next.eod_psychology?.toString() ?? '',
+      eod_technical: next.eod_technical?.toString() ?? '',
+      eod_lessons: next.eod_lessons ?? '',
+      eod_journal: next.eod_journal ?? '',
+    });
+  }
+
+  return (
+    <Card className="flex flex-col gap-5">
+      <div>
+        <h2 className="font-semibold">End of day</h2>
+        <p className="text-xs text-muted">Score yourself 0–10; decimals are fine.</p>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        {SCORES.map((s) => (
+          <Field key={s.key} label={s.label} error={scoreError(form[s.key])}>
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="decimal"
+                placeholder="0–10"
+                value={form[s.key]}
+                onChange={(e) => setForm((f) => ({ ...f, [s.key]: e.target.value }))}
+              />
+            )}
+          </Field>
+        ))}
+      </div>
+      <Field label="Lessons">
+        {(id) => (
+          <Textarea
+            id={id}
+            value={form.eod_lessons}
+            onChange={(e) => setForm((f) => ({ ...f, eod_lessons: e.target.value }))}
+          />
+        )}
+      </Field>
+      <Field label="Journal">
+        {(id) => (
+          <Textarea
+            id={id}
+            value={form.eod_journal}
+            onChange={(e) => setForm((f) => ({ ...f, eod_journal: e.target.value }))}
+          />
+        )}
+      </Field>
+      <div className="flex items-center justify-end gap-3">
+        {update.error && <p className="text-sm text-loss">{update.error.message}</p>}
+        {dirty && (
+          <Button variant="ghost" onClick={() => setForm(initial())}>
+            Discard
+          </Button>
+        )}
+        <Button onClick={() => void save()} disabled={!dirty || invalid || update.isPending}>
+          {update.isPending ? 'Saving…' : dirty ? 'Save end of day' : 'Saved'}
+        </Button>
+      </div>
+    </Card>
   );
 }

@@ -53,6 +53,11 @@ export interface TradingDay {
   mtf_tf: string;
   ltf_tf: string;
   day_note: string | null;
+  eod_discipline: number | null;
+  eod_psychology: number | null;
+  eod_technical: number | null;
+  eod_lessons: string | null;
+  eod_journal: string | null;
   created_at: string;
   account?: Pick<Account, 'name' | 'currency' | 'type' | 'starting_balance'> | null;
 }
@@ -60,7 +65,18 @@ export interface TradingDay {
 export type TradingDayPatch = Partial<
   Pick<
     TradingDay,
-    'htf_bias' | 'mtf_bias' | 'ltf_bias' | 'htf_tf' | 'mtf_tf' | 'ltf_tf' | 'day_note'
+    | 'htf_bias'
+    | 'mtf_bias'
+    | 'ltf_bias'
+    | 'htf_tf'
+    | 'mtf_tf'
+    | 'ltf_tf'
+    | 'day_note'
+    | 'eod_discipline'
+    | 'eod_psychology'
+    | 'eod_technical'
+    | 'eod_lessons'
+    | 'eod_journal'
   >
 >;
 

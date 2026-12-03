@@ -71,6 +71,32 @@ describe('buildReviewInput', () => {
     expect(text).toMatch(/pre: x{400}…/);
   });
 
+  it("adds each day's end of day after that day's last trade", () => {
+    const eod = {
+      discipline: 7.5,
+      psychology: 6,
+      technical: null,
+      lessons: 'Wait for the sweep',
+      journal: null,
+    };
+    const text = buildReviewInput(
+      [
+        trade({ dayId: 'd1', endOfDay: eod, opened_at: '2026-11-12T13:32:00Z' }),
+        trade({ dayId: 'd1', endOfDay: eod, opened_at: '2026-11-12T15:00:00Z' }),
+        trade({ dayId: 'd2', date: '2026-11-13', endOfDay: { ...eod, discipline: null } }),
+      ],
+      tag,
+      { from: null, to: null, mode: 'live' },
+    );
+    const block =
+      'End of day 2026-11-12\nscores: discipline 7.5/10, psychology 6/10\nlessons: Wait for the sweep';
+    expect(text.split(block)).toHaveLength(2);
+    expect(text.indexOf(block)).toBeGreaterThan(text.indexOf('#2 '));
+    expect(text.indexOf(block)).toBeLessThan(text.indexOf('#3 '));
+    expect(text).toMatch(/End of day 2026-11-13\nscores: psychology 6\/10/);
+    expect(text.trimEnd().endsWith('lessons: Wait for the sweep')).toBe(true);
+  });
+
   it('keeps only the latest trades when there are too many, oldest first', () => {
     const many = Array.from({ length: MAX_REVIEW_TRADES + 5 }, (_, i) =>
       trade({
