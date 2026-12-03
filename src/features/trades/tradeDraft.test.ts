@@ -13,6 +13,7 @@ import {
   switchUnit,
   toColumns,
   validate,
+  withAutoChecks,
   type TradeDraft,
 } from './tradeDraft';
 
@@ -45,9 +46,8 @@ describe('derive', () => {
     expect(validate(draft({ orderType: 'market', entry: '4000' }))).toContain('Pick Buy or Sell.');
   });
 
-  it('lets a new trade in only with a killzone and every setup check ticked', () => {
+  it('lets a new trade in only when every setup check is met', () => {
     const allTicked = {
-      killzone: 'NY AM',
       checkBias: true,
       checkPoi: true,
       checkEntryModel: true,
@@ -56,8 +56,45 @@ describe('derive', () => {
     };
     expect(newTradeErrors(draft(allTicked))).toEqual([]);
     const [err] = newTradeErrors(draft({ ...allTicked, checkRr: false, checkPoi: false }));
-    expect(err).toContain('High-probability POI, RR of 2 or more');
-    expect(newTradeErrors(draft({ ...allTicked, killzone: null }))).toEqual(['Pick the killzone.']);
+    expect(err).toBe('Only A+ setups go in (missing: High-probability POI, RR of 2 or more).');
+  });
+
+  it('derives the setup checklist from the trade fields and the day biases', () => {
+    const empty = withAutoChecks(draft({ checkBias: true, checkPoi: true, checkKillzone: true }), [
+      'bullish',
+      null,
+      null,
+    ]);
+    expect([
+      empty.checkBias,
+      empty.checkPoi,
+      empty.checkEntryModel,
+      empty.checkKillzone,
+      empty.checkRr,
+    ]).toEqual([false, false, false, false, false]);
+    const full = withAutoChecks(
+      draft({
+        orderType: 'sell_limit',
+        entry: '4000',
+        sl: { price: '', dist: '10', unit: '$', source: 'dist' },
+        tp: { price: '', dist: '20', unit: '$', source: 'dist' },
+        tradeBias: 'bearish',
+        poiType: 'FVG',
+        confluenceIds: ['c1'],
+        killzone: 'NY open',
+      }),
+      ['bullish', 'bearish', null],
+    );
+    expect([
+      full.checkBias,
+      full.checkPoi,
+      full.checkEntryModel,
+      full.checkKillzone,
+      full.checkRr,
+    ]).toEqual([true, true, true, true, true]);
+    expect(withAutoChecks(draft({ tradeBias: 'bearish' }), ['bullish', null, null]).checkBias).toBe(
+      false,
+    );
   });
 
   it('turns Keep-style distances into prices (sell 4000, SL 10, TP 20)', () => {

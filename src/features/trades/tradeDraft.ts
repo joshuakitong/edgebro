@@ -370,12 +370,27 @@ export function validate(d: TradeDraft): string[] {
 }
 
 /**
- * New trades must be A+ (every setup check ticked) and name their killzone. Kept out of
- * `validate` so the Keep import and edits to older trades keep what they were journaled with.
+ * The setup checklist follows the trade's own fields: its trend bias matches one of the day's,
+ * a POI type, an entry model and a killzone are picked, and the RR is 2 or more.
+ */
+export function withAutoChecks(d: TradeDraft, dayBiases: (Bias | null)[]): TradeDraft {
+  const rr = derive(d).rr;
+  return {
+    ...d,
+    checkBias: d.tradeBias != null && dayBiases.includes(d.tradeBias),
+    checkPoi: !!d.poiType,
+    checkEntryModel: d.confluenceIds.length > 0,
+    checkKillzone: !!d.killzone,
+    checkRr: rr != null && rr >= 2,
+  };
+}
+
+/**
+ * New trades must be A+ (every setup check met). Kept out of `validate` so the Keep import and
+ * edits to older trades keep what they were journaled with.
  */
 export function newTradeErrors(d: TradeDraft): string[] {
   const errors: string[] = [];
-  if (!d.killzone) errors.push('Pick the killzone.');
   const unchecked = missedChecks({
     check_bias: d.checkBias,
     check_poi: d.checkPoi,
@@ -384,7 +399,7 @@ export function newTradeErrors(d: TradeDraft): string[] {
     check_rr: d.checkRr,
   });
   if (unchecked.length) {
-    errors.push(`Only A+ setups go in: tick every setup check (missing: ${unchecked.join(', ')}).`);
+    errors.push(`Only A+ setups go in (missing: ${unchecked.join(', ')}).`);
   }
   return errors;
 }
