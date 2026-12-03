@@ -110,3 +110,17 @@ export function groupByMonth<T extends { date: string }>(rows: T[]): [string, T[
   }
   return [...groups.entries()];
 }
+
+/** Whole days from one YYYY-MM-DD date to another (negative when `to` is earlier). */
+export function daysBetween(from: string, to: string): number {
+  const ms = (s: string) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((ms(to) - ms(from)) / 86_400_000);
+}
+
+/** Moves an ISO timestamp by whole days, keeping its time of day (PH has no DST). */
+export function shiftIsoDays(iso: string, days: number): string {
+  return new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
+}

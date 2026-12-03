@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { removeScreenshotFiles } from '../../data/screenshots';
 import { useDayTrades } from '../../data/trades';
-import { useDeleteDay, useTradingDay, useUpdateDay } from '../../data/tradingDays';
+import { useDeleteDay, useMoveDay, useTradingDay, useUpdateDay } from '../../data/tradingDays';
 import type { TradingDay, TradingDayPatch } from '../../data/types';
 import { formatDay } from '../../domain/time';
 import { parseNumber } from '../../lib/format';
@@ -13,6 +13,79 @@ import { CHART_TIMEFRAMES } from '../screenshots/image';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/states';
 import { TradeRow } from '../trades/TradeRow';
 import { BiasPicker } from './BiasPicker';
+
+function DayDate({ day }: { day: TradingDay }) {
+  const move = useMoveDay(day);
+  const [editing, setEditing] = useState(false);
+  const [date, setDate] = useState(day.date);
+
+  async function save() {
+    await move.mutateAsync(date);
+    setEditing(false);
+  }
+
+  if (!editing)
+    return (
+      <div className="mt-1 flex items-center gap-1">
+        <h1 className="text-xl font-semibold">{formatDay(day.date)}</h1>
+        <button
+          type="button"
+          aria-label="Edit date"
+          title="Edit date"
+          onClick={() => {
+            setDate(day.date);
+            move.reset();
+            setEditing(true);
+          }}
+          className="grid size-8 place-items-center rounded-lg text-muted hover:bg-surface-raised hover:text-text"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path d="M12 20h9" strokeLinecap="round" />
+            <path
+              d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
+    );
+
+  return (
+    <div className="mt-1 flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="date"
+          aria-label="Day date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          className="w-44"
+        />
+        <Button
+          size="sm"
+          onClick={() => void save()}
+          disabled={!date || date === day.date || move.isPending}
+        >
+          {move.isPending ? 'Saving…' : 'Save date'}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
+          Cancel
+        </Button>
+      </div>
+      {move.error ? (
+        <p className="text-xs text-loss">{move.error.message}</p>
+      ) : (
+        <p className="text-xs text-muted">Trades and check-ins on this day move with it.</p>
+      )}
+    </div>
+  );
+}
 
 const OTHER_REASON = 'Others';
 
@@ -79,7 +152,7 @@ function DayView({ day }: { day: TradingDay }) {
           <Link to="/" className="text-xs text-muted hover:text-text">
             ← Journal
           </Link>
-          <h1 className="mt-1 text-xl font-semibold">{formatDay(day.date)}</h1>
+          <DayDate day={day} />
           <p className="text-muted">
             {day.account?.name}
             {day.is_backtest && (

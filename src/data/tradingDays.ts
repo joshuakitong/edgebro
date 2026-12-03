@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { unwrap } from './queryClient';
+import { daysBetween, shiftIsoDays } from '../domain/time';
 import type { Trade, TradingDay, TradingDayPatch } from './types';
 
 const DAY_SELECT = '*, account:accounts(name, currency, type, starting_balance)';
@@ -84,6 +85,65 @@ export function useUpdateDay(id: string) {
     onSuccess: (day) => {
       qc.setQueryData(['trading_days', id], day);
       void qc.invalidateQueries({ queryKey: ['trading_days'] });
+    },
+  });
+}
+
+/**
+ * Changes a day's date and moves its trades, check-ins and level changes by the same number of
+ * days, so their times still fall on the day they belong to.
+ */
+export function useMoveDay(day: TradingDay) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (date: string) => {
+      const days = daysBetween(day.date, date);
+      const { data, error } = await supabase
+        .from('trading_days')
+        .update({ date })
+        .eq('id', day.id)
+        .select(DAY_SELECT)
+        .single();
+      if (error?.code === '23505')
+        throw new Error(`${day.account?.name ?? 'This account'} already has a day on ${date}.`);
+      const moved = unwrap({ data, error }) as TradingDay;
+      if (days === 0) return moved;
+
+      const trades = unwrap(
+        await supabase
+          .from('trades')
+          .select('id, opened_at, closed_at')
+          .eq('trading_day_id', day.id),
+      ) as { id: string; opened_at: string | null; closed_at: string | null }[];
+      const shift = (iso: string | null) => (iso ? shiftIsoDays(iso, days) : null);
+      for (const t of trades) {
+        unwrap(
+          await supabase
+            .from('trades')
+            .update({ opened_at: shift(t.opened_at), closed_at: shift(t.closed_at) })
+            .eq('id', t.id),
+        );
+      }
+      const tradeIds = trades.map((t) => t.id);
+      if (tradeIds.length) {
+        for (const table of ['trade_checkins', 'trade_adjustments'] as const) {
+          const rows = unwrap(
+            await supabase.from(table).select('id, at').in('trade_id', tradeIds),
+          ) as { id: string; at: string }[];
+          for (const r of rows)
+            unwrap(
+              await supabase
+                .from(table)
+                .update({ at: shiftIsoDays(r.at, days) })
+                .eq('id', r.id),
+            );
+        }
+      }
+      return moved;
+    },
+    onSuccess: (moved) => {
+      qc.setQueryData(['trading_days', day.id], moved);
+      void qc.invalidateQueries();
     },
   });
 }
