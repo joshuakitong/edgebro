@@ -154,7 +154,7 @@ export interface ReviewTag {
 
 const KIND_NAMES: Record<string, string> = {
   confluence: 'entry model',
-  secondary_poi: 'confluences',
+  secondary_poi: 'extra confluence',
   mistake: 'mistakes',
   management: 'management',
 };

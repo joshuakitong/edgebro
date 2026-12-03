@@ -25,7 +25,7 @@ export const TAG_KINDS = {
   emotion: 'Emotions',
   confluence: 'Entry Model',
   poi_type: 'POI types',
-  secondary_poi: 'Confluences',
+  secondary_poi: 'Extra confluence',
   killzone: 'Killzones',
   mistake: 'Mistakes',
   management: 'Trade management',
