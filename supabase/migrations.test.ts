@@ -697,3 +697,30 @@ describe('chart timeframes on the trade', () => {
     await old.close();
   }, 60_000);
 });
+
+describe('no trade day', () => {
+  it('defaults to a trading day and keeps a reason when marked', async () => {
+    const db = await freshDb();
+    const rows = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('N', 'personal') returning id",
+      );
+      await tx.query(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-12'), ($1, '2026-11-13')",
+        [acc.rows[0].id],
+      );
+      await tx.query(
+        "update public.trading_days set no_trade = true, no_trade_reason = 'Others', no_trade_note = 'Travel' where date = '2026-11-13'",
+      );
+      const r = await tx.query(
+        'select no_trade, no_trade_reason, no_trade_note from public.trading_days order by date',
+      );
+      return r.rows;
+    });
+    expect(rows).toEqual([
+      { no_trade: false, no_trade_reason: null, no_trade_note: null },
+      { no_trade: true, no_trade_reason: 'Others', no_trade_note: 'Travel' },
+    ]);
+    await db.close();
+  }, 60_000);
+});

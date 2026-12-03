@@ -8,11 +8,24 @@ import { formatDay } from '../../domain/time';
 import { parseNumber } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
-import { Field, Input, Select, Textarea } from '../../ui/fields';
+import { Checkbox, Field, Input, Select, Textarea } from '../../ui/fields';
 import { CHART_TIMEFRAMES } from '../screenshots/image';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/states';
 import { TradeRow } from '../trades/TradeRow';
 import { BiasPicker } from './BiasPicker';
+
+const OTHER_REASON = 'Others';
+
+/** Why a day was sat out; "Others" asks for the reason in words. */
+const NO_TRADE_REASONS = [
+  'High impact news',
+  'US bank holiday',
+  'Physically tired',
+  'Mentally overwhelmed',
+  'Emotionally unstable',
+  'Spiritually misaligned',
+  OTHER_REASON,
+];
 
 export function DayPage() {
   const { dayId } = useParams();
@@ -36,7 +49,13 @@ function DayView({ day }: { day: TradingDay }) {
   }
 
   async function save() {
-    await update.mutateAsync({ ...draft, day_note: (merged.day_note ?? '').trim() || null });
+    const reason = merged.no_trade ? merged.no_trade_reason : null;
+    await update.mutateAsync({
+      ...draft,
+      day_note: (merged.day_note ?? '').trim() || null,
+      no_trade_reason: reason,
+      no_trade_note: reason === OTHER_REASON ? (merged.no_trade_note ?? '').trim() || null : null,
+    });
     setDraft({});
   }
 
@@ -110,6 +129,42 @@ function DayView({ day }: { day: TradingDay }) {
             />
           )}
         </Field>
+        <div className="flex flex-col gap-3">
+          <Checkbox
+            label="No trade day"
+            checked={merged.no_trade}
+            onChange={(e) => set('no_trade', e.target.checked)}
+          />
+          {merged.no_trade && (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <Field label="Reason" className="sm:w-60">
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={merged.no_trade_reason ?? ''}
+                    onChange={(e) => set('no_trade_reason', e.target.value || null)}
+                  >
+                    <option value="">Pick a reason</option>
+                    {NO_TRADE_REASONS.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              {merged.no_trade_reason === OTHER_REASON && (
+                <Field label="Other reason" className="flex-1">
+                  {(id) => (
+                    <Input
+                      id={id}
+                      value={merged.no_trade_note ?? ''}
+                      onChange={(e) => set('no_trade_note', e.target.value)}
+                    />
+                  )}
+                </Field>
+              )}
+            </div>
+          )}
+        </div>
         <div className="flex items-center justify-end gap-3">
           {update.error && <p className="text-sm text-loss">{update.error.message}</p>}
           {dirty && (
@@ -211,10 +266,7 @@ function EndOfDay({ day }: { day: TradingDay }) {
 
   return (
     <Card className="flex flex-col gap-5">
-      <div>
-        <h2 className="font-semibold">End of day</h2>
-        <p className="text-xs text-muted">Score yourself 0–10; decimals are fine.</p>
-      </div>
+      <h2 className="font-semibold">End of day</h2>
       <div className="grid grid-cols-3 gap-3">
         {SCORES.map((s) => (
           <Field key={s.key} label={s.label} error={scoreError(form[s.key])}>

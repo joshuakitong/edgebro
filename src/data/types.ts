@@ -58,6 +58,9 @@ export interface TradingDay {
   eod_technical: number | null;
   eod_lessons: string | null;
   eod_journal: string | null;
+  no_trade: boolean;
+  no_trade_reason: string | null;
+  no_trade_note: string | null;
   created_at: string;
   account?: Pick<Account, 'name' | 'currency' | 'type' | 'starting_balance'> | null;
 }
@@ -77,6 +80,9 @@ export type TradingDayPatch = Partial<
     | 'eod_technical'
     | 'eod_lessons'
     | 'eod_journal'
+    | 'no_trade'
+    | 'no_trade_reason'
+    | 'no_trade_note'
   >
 >;
 
