@@ -105,19 +105,23 @@ function SlotTile({ slot, charts, wide }: { slot: Slot; charts: Charts; wide: bo
           <div className="flex shrink-0 gap-0.5 sm:hidden sm:group-focus-within:flex sm:group-hover:flex">
             <button
               type="button"
-              className="rounded px-1 text-xs text-muted hover:text-text"
+              aria-label={`Replace ${label} chart`}
+              title="Replace"
+              className="grid size-6 place-items-center rounded text-muted hover:bg-surface-raised hover:text-text"
               onClick={() => input.current?.click()}
             >
-              Replace
+              <ReplaceIcon />
             </button>
             <button
               type="button"
-              className="rounded px-1 text-xs text-muted hover:text-loss"
+              aria-label={`Remove ${label} chart`}
+              title="Remove"
+              className="grid size-6 place-items-center rounded text-muted hover:bg-surface-raised hover:text-loss"
               onClick={() => {
                 if (window.confirm('Remove this chart?')) void charts.remove(slot);
               }}
             >
-              Remove
+              <TrashIcon />
             </button>
           </div>
         )}
@@ -163,5 +167,40 @@ function SlotTile({ slot, charts, wide }: { slot: Slot; charts: Charts; wide: bo
         }}
       />
     </div>
+  );
+}
+
+const iconProps = {
+  width: 14,
+  height: 14,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': true,
+} as const;
+
+/** Two arrows in a circle: swap the chart for another image. */
+function ReplaceIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
+      <path d="M3 21v-5h5" />
+      <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
+      <path d="M21 3v5h-5" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M19 6l-1 14H6L5 6" />
+      <path d="M10 11v6M14 11v6" />
+    </svg>
   );
 }
