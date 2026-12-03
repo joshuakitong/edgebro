@@ -34,6 +34,8 @@ export interface TradeFormProps {
   derived: Derived;
   dayDate: string;
   isBacktest: boolean;
+  /** Adding a trade: mid- and post-trade sections appear once it's saved. */
+  isNew?: boolean;
   onUnitChange: (u: DistUnit) => void;
   /** Account balance that Risk % applies to; null when the account has none. */
   balance: number | null;
@@ -86,18 +88,28 @@ export function TradeForm(props: TradeFormProps) {
           <JournalSection {...props} phase="pre" />
         </div>
       </div>
-      <PhaseHeading>Post-trade</PhaseHeading>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-4">
+      {!props.isNew && !props.isBacktest && props.checkins && (
+        <>
+          <PhaseHeading>Mid-trade</PhaseHeading>
           {props.checkins}
-          <OutcomeSection {...props} />
-          <ReviewSection {...props} />
-        </div>
-        <div className="flex flex-col gap-4">
-          {props.outcomeCharts}
-          <JournalSection {...props} phase="post" />
-        </div>
-      </div>
+        </>
+      )}
+      {!props.isNew && (
+        <>
+          <PhaseHeading>Post-trade</PhaseHeading>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <div className="flex flex-col gap-4">
+              {props.isBacktest && props.checkins}
+              <OutcomeSection {...props} />
+              <ReviewSection {...props} />
+            </div>
+            <div className="flex flex-col gap-4">
+              {props.outcomeCharts}
+              <JournalSection {...props} phase="post" />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -293,10 +305,10 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
 
   return (
     <Section title="Analysis">
-      <Field label="Trade bias">
+      <Field label="Trend bias">
         {() => (
           <BiasPicker
-            label="Trade bias"
+            label="Trend bias"
             value={draft.tradeBias}
             onChange={(b) => set({ tradeBias: b })}
           />
@@ -321,7 +333,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
             kind="poi_type"
             label="POI type"
             single
-            allowAdd
+            allowAdd={false}
             selected={poiId ? [poiId] : []}
             onChange={(ids) => set({ poiType: labelOf(poiTypes, ids) })}
           />
@@ -333,10 +345,11 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
           onChange={(e) => set({ poiNote: e.target.value })}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted">Confluences</span>
+          <span className="text-xs text-muted">Extra confluence</span>
           <TagPicker
             kind="secondary_poi"
-            label="Confluences"
+            label="Extra confluence"
+            allowAdd={false}
             selected={draft.secondaryPoiIds}
             onChange={(ids) => set({ secondaryPoiIds: ids })}
           />
@@ -349,6 +362,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
             <TagPicker
               kind="confluence"
               label="Entry model"
+              allowAdd={false}
               selected={draft.confluenceIds}
               onChange={(ids) => set({ confluenceIds: ids })}
             />
@@ -372,7 +386,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
         )}
       </Field>
 
-      <Field label="Killzone (required)">
+      <Field label="Killzone">
         {() => (
           <TagPicker
             kind="killzone"
@@ -387,15 +401,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
   );
 }
 
-const CHECK_FIELD: Record<CheckKey, keyof TradeDraft> = {
-  check_bias: 'checkBias',
-  check_poi: 'checkPoi',
-  check_entry_model: 'checkEntryModel',
-  check_killzone: 'checkKillzone',
-  check_rr: 'checkRr',
-};
-
-function ChecklistSection({ draft, set, derived }: TradeFormProps) {
+function ChecklistSection({ derived }: TradeFormProps) {
   return (
     <Section
       title="Setup checklist"
@@ -403,14 +409,23 @@ function ChecklistSection({ draft, set, derived }: TradeFormProps) {
     >
       <div className="flex flex-col gap-2.5">
         {(Object.keys(CHECKS) as CheckKey[]).map((key) => {
-          const field = CHECK_FIELD[key];
+          const met = derived.checks[key];
           return (
-            <Checkbox
-              key={key}
-              checked={draft[field] as boolean}
-              onChange={(e) => set({ [field]: e.target.checked } as Partial<TradeDraft>)}
-              label={CHECKS[key]}
-            />
+            <div key={key} className="flex items-center gap-2.5 text-sm">
+              <span
+                aria-hidden
+                className={cn(
+                  'grid size-4 place-items-center rounded-full text-[10px] font-bold',
+                  met ? 'bg-profit/20 text-profit' : 'bg-surface-raised text-muted',
+                )}
+              >
+                {met ? '✓' : '·'}
+              </span>
+              <span className={met ? 'text-text' : 'text-muted'}>
+                {CHECKS[key]}
+                <span className="sr-only">{met ? ' (met)' : ' (not met)'}</span>
+              </span>
+            </div>
           );
         })}
       </div>

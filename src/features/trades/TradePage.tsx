@@ -21,6 +21,7 @@ import {
   newDraft,
   toColumns,
   validate,
+  withAutoChecks,
   newTradeErrors,
   type DistUnit,
   type TradeDraft,
@@ -84,7 +85,11 @@ export function TradeEditor({
   const save = useSaveTrade();
   const remove = useDeleteTrade();
   const navigate = useNavigate();
-  const derived = useMemo(() => derive(draft, initialSl), [draft, initialSl]);
+  const checked = useMemo(
+    () => withAutoChecks(draft, [day.htf_bias, day.mtf_bias, day.ltf_bias]),
+    [draft, day.htf_bias, day.mtf_bias, day.ltf_bias],
+  );
+  const derived = useMemo(() => derive(checked, initialSl), [checked, initialSl]);
   const charts = useCharts(
     trade?.id ?? null,
     { htf: draft.htfTf, mtf: draft.mtfTf, ltf: draft.ltfTf, outcome: draft.outcomeTf },
@@ -124,7 +129,7 @@ export function TradeEditor({
   }
 
   async function submit() {
-    const problems = [...validate(draft), ...(trade ? [] : newTradeErrors(draft))];
+    const problems = [...validate(checked), ...(trade ? [] : newTradeErrors(checked))];
     if (problems.length) {
       setErrors(problems);
       return;
@@ -132,7 +137,7 @@ export function TradeEditor({
     const links = linkIds(draft, day.is_backtest);
     const id = await save.mutateAsync({
       id: trade?.id,
-      columns: toColumns(draft, day, initialSl),
+      columns: toColumns(checked, day, initialSl),
       tagIds: links.tagIds,
       pre: links.pre,
       post: links.post,
@@ -169,6 +174,7 @@ export function TradeEditor({
         derived={derived}
         dayDate={day.date}
         isBacktest={day.is_backtest}
+        isNew={!trade}
         onUnitChange={onUnitChange}
         balance={day.account?.starting_balance ?? null}
         planCharts={<ChartSection charts={charts} slots={PLAN_SLOTS} title="Charts" />}
