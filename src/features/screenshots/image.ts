@@ -56,9 +56,16 @@ export async function compressImage(file: Blob): Promise<Compressed> {
   return { blob, width, height };
 }
 
-export function slotLabel(slot: Slot, day: { htf_tf: string; mtf_tf: string; ltf_tf: string }) {
-  if (slot === 'htf') return `HTF · ${day.htf_tf}`;
-  if (slot === 'mtf') return `MTF · ${day.mtf_tf}`;
-  if (slot === 'ltf') return `LTF · ${day.ltf_tf}`;
-  return 'Outcome';
+export const SLOT_NAMES: Record<Slot, string> = {
+  htf: 'HTF',
+  mtf: 'MTF',
+  ltf: 'LTF',
+  outcome: 'Outcome',
+};
+
+/** The timeframes a chart slot can be set to. */
+export const CHART_TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', 'D', 'W'];
+
+export function slotLabel(slot: Slot, timeframe: string | null) {
+  return timeframe ? `${SLOT_NAMES[slot]} · ${timeframe}` : SLOT_NAMES[slot];
 }

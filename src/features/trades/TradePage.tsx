@@ -85,8 +85,10 @@ export function TradeEditor({
   const remove = useDeleteTrade();
   const navigate = useNavigate();
   const derived = useMemo(() => derive(draft, initialSl), [draft, initialSl]);
-  const charts = useCharts(trade?.id ?? null, day, draft.outcomeTf, (outcomeTf) =>
-    set({ outcomeTf }),
+  const charts = useCharts(
+    trade?.id ?? null,
+    { htf: draft.htfTf, mtf: draft.mtfTf, ltf: draft.ltfTf, outcome: draft.outcomeTf },
+    (slot, tf) => set({ [`${slot}Tf`]: tf } as Partial<TradeDraft>),
   );
   const dirty = JSON.stringify(draft) !== baseline || charts.staged > 0;
 
@@ -137,7 +139,7 @@ export function TradeEditor({
     });
     setBaseline(JSON.stringify(draft));
     if (trade) {
-      await charts.syncOutcomeTf();
+      await charts.syncTimeframes();
     } else {
       try {
         await charts.flush(id);
