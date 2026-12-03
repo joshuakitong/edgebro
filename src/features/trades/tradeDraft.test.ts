@@ -29,6 +29,13 @@ describe('newDraft', () => {
     expect(newDraft({ ...day, is_backtest: true }, '$', now).openedTime).toBe('');
     expect(newDraft({ ...day, date: '2026-11-11' }, '$', now).openedTime).toBe('');
   });
+
+  it('starts the chart timeframes at 4h, 1h and 15m and saves them on the trade', () => {
+    const d = draft();
+    expect([d.htfTf, d.mtfTf, d.ltfTf, d.outcomeTf]).toEqual(['4h', '1h', '15m', '15m']);
+    const cols = toColumns({ ...d, orderType: 'sell_limit', entry: '4000', htfTf: 'D' }, day);
+    expect([cols.htf_chart_tf, cols.mtf_chart_tf, cols.ltf_chart_tf]).toEqual(['D', '1h', '15m']);
+  });
 });
 
 describe('derive', () => {

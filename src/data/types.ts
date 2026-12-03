@@ -99,6 +99,9 @@ export interface Trade {
   trade_bias: Bias | null;
   poi_tf: string | null;
   outcome_tf: string | null;
+  htf_chart_tf: string | null;
+  mtf_chart_tf: string | null;
+  ltf_chart_tf: string | null;
   poi_type: string | null;
   poi_note: string | null;
   entry_model: string | null;

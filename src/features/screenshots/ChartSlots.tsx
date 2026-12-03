@@ -4,10 +4,9 @@ import { Select } from '../../ui/fields';
 import { Spinner } from '../../ui/Spinner';
 import { Section } from '../trades/TradeForm';
 import { ChartViewer } from './ChartViewer';
-import { SLOTS, type Slot } from './image';
+import { CHART_TIMEFRAMES, SLOT_NAMES, SLOTS, type Slot } from './image';
 import type { Charts } from './useCharts';
 
-const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', 'D', 'W'];
 export function ChartSection({
   charts,
   slots,
@@ -31,10 +30,10 @@ export function ChartSection({
           <Select
             aria-label="Outcome timeframe"
             className="h-8 w-20"
-            value={charts.timeframeFor('outcome') ?? '15m'}
-            onChange={(e) => charts.setOutcomeTf(e.target.value)}
+            value={charts.timeframeFor('outcome')}
+            onChange={(e) => charts.setTimeframe('outcome', e.target.value)}
           >
-            {TIMEFRAMES.map((tf) => (
+            {CHART_TIMEFRAMES.map((tf) => (
               <option key={tf}>{tf}</option>
             ))}
           </Select>
@@ -85,7 +84,23 @@ function SlotTile({ slot, charts, wide }: { slot: Slot; charts: Charts; wide: bo
       onMouseLeave={() => charts.setHovered(null)}
     >
       <div className="flex items-center justify-between gap-1">
-        <span className="truncate text-xs text-muted">{label}</span>
+        {wide ? (
+          <span className="truncate text-xs text-muted">{label}</span>
+        ) : (
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="text-xs text-muted">{SLOT_NAMES[slot]}</span>
+            <Select
+              aria-label={`${SLOT_NAMES[slot]} timeframe`}
+              className="h-7 w-16 px-2 pr-6 text-xs"
+              value={charts.timeframeFor(slot)}
+              onChange={(e) => charts.setTimeframe(slot, e.target.value)}
+            >
+              {CHART_TIMEFRAMES.map((tf) => (
+                <option key={tf}>{tf}</option>
+              ))}
+            </Select>
+          </div>
+        )}
         {shot && (
           <div className="flex shrink-0 gap-0.5 sm:hidden sm:group-focus-within:flex sm:group-hover:flex">
             <button

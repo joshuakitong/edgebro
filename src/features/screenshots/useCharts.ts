@@ -7,7 +7,6 @@ import {
   useScreenshots,
   type Screenshot,
 } from '../../data/screenshots';
-import type { TradingDay } from '../../data/types';
 import { imageFromClipboard, pasteTarget, slotLabel, type Slot } from './image';
 
 export const PLAN_SLOTS: Slot[] = ['htf', 'mtf', 'ltf'];
@@ -32,9 +31,8 @@ interface SlotView {
  */
 export function useCharts(
   tradeId: string | null,
-  day: TradingDay,
-  outcomeTf: string,
-  onOutcomeTf: (tf: string) => void,
+  timeframes: Record<Slot, string>,
+  onTimeframe: (slot: Slot, tf: string) => void,
 ) {
   const qc = useQueryClient();
   const shots = useScreenshots(tradeId ?? undefined);
@@ -50,9 +48,8 @@ export function useCharts(
     bySlot.set(s.slot, { url: s.url, timeframe: s.timeframe, saved: s });
   for (const [slot, s] of staged) bySlot.set(slot, { url: s.url, timeframe: s.timeframe });
 
-  // The outcome timeframe is a trade field (saved with the trade); plan slots follow the day.
-  const timeframeFor = (slot: Slot) =>
-    slot === 'outcome' ? outcomeTf : day[`${slot}_tf` as const];
+  // Each slot's timeframe is a trade field, saved with the trade.
+  const timeframeFor = (slot: Slot) => timeframes[slot];
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['screenshots', tradeId] });
 
@@ -108,11 +105,13 @@ export function useCharts(
     }
   }
 
-  /** After the trade is saved, the outcome chart's own record follows the trade's timeframe. */
-  async function syncOutcomeTf() {
-    const saved = bySlot.get('outcome')?.saved;
-    if (!saved || saved.timeframe === outcomeTf) return;
-    await setScreenshotTimeframe(saved.id, outcomeTf);
+  /** After the trade is saved, each chart's own record follows the trade's timeframes. */
+  async function syncTimeframes() {
+    const stale = [...bySlot].filter(
+      ([slot, v]) => v.saved && v.saved.timeframe !== timeframes[slot],
+    );
+    if (!stale.length) return;
+    for (const [slot, v] of stale) await setScreenshotTimeframe(v.saved!.id, timeframes[slot]);
     await refresh();
   }
 
@@ -141,8 +140,7 @@ export function useCharts(
     };
   }, []);
 
-  const label = (slot: Slot) =>
-    slot === 'outcome' ? `Outcome · ${timeframeFor('outcome')}` : slotLabel(slot, day);
+  const label = (slot: Slot) => slotLabel(slot, timeframeFor(slot));
 
   return {
     bySlot,
@@ -158,8 +156,8 @@ export function useCharts(
     setFocused,
     setHovered,
     setViewing,
-    setOutcomeTf: onOutcomeTf,
-    syncOutcomeTf,
+    setTimeframe: onTimeframe,
+    syncTimeframes,
     timeframeFor,
   };
 }
