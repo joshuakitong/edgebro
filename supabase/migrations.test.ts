@@ -38,11 +38,11 @@ describe('tags', () => {
           .n;
       });
     const first = await count();
-    expect(first).toBe(35);
+    expect(first).toBe(38);
     await asUser(db, OWNER, (tx) =>
       tx.query("update public.tags set archived = true where label = 'Bored'"),
     );
-    expect(await count()).toBe(35);
+    expect(await count()).toBe(38);
   });
 
   it('does not seed for a stranger', async () => {
@@ -612,5 +612,58 @@ describe('missed result', () => {
     });
     expect(result).toBe('missed');
     await db.close();
+  }, 60_000);
+});
+
+describe('end of day', () => {
+  it('stores 0-10 scores with decimals and rejects anything outside', async () => {
+    const db = await freshDb();
+    const accountId = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('E', 'personal') returning id",
+      );
+      return acc.rows[0].id;
+    });
+    const score = await asUser(db, OWNER, async (tx) => {
+      const day = await tx.query<{ eod_discipline: string }>(
+        "insert into public.trading_days (account_id, date, eod_discipline, eod_lessons) values ($1, '2026-11-12', 7.5, 'Wait for the sweep') returning eod_discipline",
+        [accountId],
+      );
+      return day.rows[0].eod_discipline;
+    });
+    expect(Number(score)).toBe(7.5);
+    await expect(
+      asUser(db, OWNER, (tx) =>
+        tx.query(
+          "insert into public.trading_days (account_id, date, eod_technical) values ($1, '2026-11-13', 10.5)",
+          [accountId],
+        ),
+      ),
+    ).rejects.toThrow();
+    await db.close();
+  }, 60_000);
+});
+
+describe('liquidity POI tags', () => {
+  it('adds SSLQ, BSLQ and the confirmation mistake once, after the existing ones', async () => {
+    const MIGRATION = '20261209110000_poi_liquidity_tags.sql';
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, async (tx) => {
+      await tx.query('select public.ensure_default_tags()');
+      // Prod already has the mistake, added by hand.
+      await tx.query(
+        "insert into public.tags (kind, label, sort) values ('mistake', 'Did not wait for confirmation', 9)",
+      );
+    });
+    await applyMigration(old, MIGRATION);
+    const pois = await old.query<{ label: string }>(
+      "select label from public.tags where kind = 'poi_type' order by sort",
+    );
+    expect(pois.rows.map((r) => r.label)).toEqual(['OB', 'FVG', 'SZ', 'DZ', 'SSLQ', 'BSLQ']);
+    const confirm = await old.query(
+      "select 1 from public.tags where kind = 'mistake' and label = 'Did not wait for confirmation'",
+    );
+    expect(confirm.rows).toHaveLength(1);
+    await old.close();
   }, 60_000);
 });
