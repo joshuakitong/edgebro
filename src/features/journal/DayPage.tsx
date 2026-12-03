@@ -129,40 +129,33 @@ function DayView({ day }: { day: TradingDay }) {
             />
           )}
         </Field>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Checkbox
             label="No trade day"
             checked={merged.no_trade}
             onChange={(e) => set('no_trade', e.target.checked)}
           />
           {merged.no_trade && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-              <Field label="Reason" className="sm:w-60">
-                {(id) => (
-                  <Select
-                    id={id}
-                    value={merged.no_trade_reason ?? ''}
-                    onChange={(e) => set('no_trade_reason', e.target.value || null)}
-                  >
-                    <option value="">Pick a reason</option>
-                    {NO_TRADE_REASONS.map((r) => (
-                      <option key={r}>{r}</option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              {merged.no_trade_reason === OTHER_REASON && (
-                <Field label="Other reason" className="flex-1">
-                  {(id) => (
-                    <Input
-                      id={id}
-                      value={merged.no_trade_note ?? ''}
-                      onChange={(e) => set('no_trade_note', e.target.value)}
-                    />
-                  )}
-                </Field>
-              )}
-            </div>
+            <Select
+              aria-label="No trade reason"
+              className="w-56"
+              value={merged.no_trade_reason ?? ''}
+              onChange={(e) => set('no_trade_reason', e.target.value || null)}
+            >
+              <option value="">Pick a reason</option>
+              {NO_TRADE_REASONS.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </Select>
+          )}
+          {merged.no_trade && merged.no_trade_reason === OTHER_REASON && (
+            <Input
+              aria-label="Other reason"
+              placeholder="Other reason"
+              className="min-w-48 flex-1"
+              value={merged.no_trade_note ?? ''}
+              onChange={(e) => set('no_trade_note', e.target.value)}
+            />
           )}
         </div>
         <div className="flex items-center justify-end gap-3">
