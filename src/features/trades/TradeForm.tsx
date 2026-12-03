@@ -16,6 +16,7 @@ import {
 import { formatMoney, formatSigned, parseNumber } from '../../lib/format';
 import { Card } from '../../ui/Card';
 import { Chip } from '../../ui/Chip';
+import { cn } from '../../ui/cn';
 import { Checkbox, Field, Input, Select, Textarea } from '../../ui/fields';
 import { Segmented } from '../../ui/Segmented';
 import { BiasPicker } from '../journal/BiasPicker';
@@ -561,10 +562,14 @@ function OutcomeSection({ draft, set, derived, dayDate }: TradeFormProps) {
           <Field
             label="R"
             hint={
-              derived.rComputed != null && draft.rOverride === '' ? (
-                <span className={rTone(derived.rComputed)}>
-                  {formatSigned(derived.rComputed, 2, 'R')} computed
-                </span>
+              draft.rOverride !== '' && derived.rComputed != null ? (
+                <button
+                  type="button"
+                  className="text-accent hover:underline"
+                  onClick={() => set({ rOverride: '' })}
+                >
+                  Use computed {formatSigned(derived.rComputed, 2, 'R')}
+                </button>
               ) : undefined
             }
           >
@@ -572,9 +577,14 @@ function OutcomeSection({ draft, set, derived, dayDate }: TradeFormProps) {
               <Input
                 id={id}
                 inputMode="decimal"
-                className="num"
-                placeholder={derived.rComputed != null ? String(derived.rComputed) : ''}
-                value={draft.rOverride}
+                className={cn('num', draft.rOverride === '' && rTone(derived.rComputed))}
+                value={
+                  draft.rOverride !== ''
+                    ? draft.rOverride
+                    : derived.rComputed != null
+                      ? String(derived.rComputed)
+                      : ''
+                }
                 onChange={(e) => set({ rOverride: e.target.value })}
               />
             )}
