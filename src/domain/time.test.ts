@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  daysBetween,
+  shiftIsoDays,
   dateIn,
   durationLabel,
   formatDay,
@@ -57,5 +59,19 @@ describe('time', () => {
     expect(durationLabel('2026-11-12T13:30:00Z', '2026-11-12T14:05:00Z')).toBe('35m');
     expect(durationLabel('2026-11-12T13:30:00Z', '2026-11-12T16:30:00Z')).toBe('3h');
     expect(durationLabel('2026-11-12T13:30:00Z', null)).toBeNull();
+  });
+});
+
+describe('moving a day', () => {
+  it('counts whole days between dates, across months and years', () => {
+    expect(daysBetween('2026-12-04', '2026-02-04')).toBe(-303);
+    expect(daysBetween('2025-12-31', '2026-01-01')).toBe(1);
+    expect(daysBetween('2026-02-04', '2026-02-04')).toBe(0);
+  });
+
+  it('shifts a timestamp by whole days and keeps the PH time of day', () => {
+    const iso = zonedToUtc('2026-12-04', '21:30');
+    const moved = shiftIsoDays(iso, daysBetween('2026-12-04', '2026-02-04'));
+    expect(moved).toBe(zonedToUtc('2026-02-04', '21:30'));
   });
 });
