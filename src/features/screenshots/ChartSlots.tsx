@@ -80,7 +80,7 @@ function SlotTile({ slot, charts, wide }: { slot: Slot; charts: Charts; wide: bo
       onMouseEnter={() => charts.setHovered(slot)}
       onMouseLeave={() => charts.setHovered(null)}
     >
-      <div className="flex items-center justify-between gap-1">
+      <div className="flex min-h-7 items-center justify-between gap-1">
         {wide ? (
           <span className="truncate text-xs text-muted">{label}</span>
         ) : (
