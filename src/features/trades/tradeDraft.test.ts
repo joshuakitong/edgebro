@@ -31,6 +31,13 @@ describe('newDraft', () => {
     expect(newDraft({ ...day, date: '2026-11-11' }, '$', now).openedTime).toBe('');
   });
 
+  it("starts the chart timeframes from the day's", () => {
+    const d = newDraft({ ...day, htf_tf: '1h', mtf_tf: '15m', ltf_tf: '5m' });
+    expect([d.htfTf, d.mtfTf, d.ltfTf]).toEqual(['1h', '15m', '5m']);
+    const fallback = newDraft(day);
+    expect([fallback.htfTf, fallback.mtfTf, fallback.ltfTf]).toEqual(['4h', '1h', '15m']);
+  });
+
   it('starts the chart timeframes at 4h, 1h and 15m and saves them on the trade', () => {
     const d = draft();
     expect([d.htfTf, d.mtfTf, d.ltfTf, d.outcomeTf]).toEqual(['4h', '1h', '15m', '15m']);
