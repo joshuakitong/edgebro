@@ -87,8 +87,10 @@ export interface TradeDraft {
 
 const emptyLevel = (unit: DistUnit): Level => ({ price: '', dist: '', unit, source: 'price' });
 
+/** A new trade's chart timeframes start from the day's trend bias timeframes. */
 export function newDraft(
-  day: Pick<TradingDay, 'date' | 'is_backtest'>,
+  day: Pick<TradingDay, 'date' | 'is_backtest'> &
+    Partial<Pick<TradingDay, 'htf_tf' | 'mtf_tf' | 'ltf_tf'>>,
   unit: DistUnit = '$',
   now = new Date(),
 ): TradeDraft {
@@ -105,9 +107,9 @@ export function newDraft(
     tradeBias: null,
     poiTf: '15m',
     outcomeTf: '15m',
-    htfTf: '4h',
-    mtfTf: '1h',
-    ltfTf: '15m',
+    htfTf: day.htf_tf || '4h',
+    mtfTf: day.mtf_tf || '1h',
+    ltfTf: day.ltf_tf || '15m',
     poiType: null,
     poiNote: '',
     secondaryPoiIds: [],
