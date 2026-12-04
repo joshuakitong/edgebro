@@ -252,23 +252,43 @@ function DayView({ day }: { day: TradingDay }) {
         </div>
       </Card>
 
-      {!merged.no_trade && <DayTrades day={day} />}
+      {!merged.no_trade && (
+        <DayTrades day={day} beforeAdd={dirty ? save : undefined} saving={update.isPending} />
+      )}
       {!day.is_backtest && <EndOfDay day={day} />}
     </div>
   );
 }
 
-function DayTrades({ day }: { day: TradingDay }) {
+function DayTrades({
+  day,
+  beforeAdd,
+  saving = false,
+}: {
+  day: TradingDay;
+  /** Saves the day's unsaved changes first, so the new trade sees its biases. */
+  beforeAdd?: () => Promise<void>;
+  saving?: boolean;
+}) {
   const trades = useDayTrades(day.id);
   const navigate = useNavigate();
-  const add = () => navigate(`/days/${day.id}/trades/new`);
+  const add = async () => {
+    if (beforeAdd) {
+      try {
+        await beforeAdd();
+      } catch {
+        return; // the day card shows the error
+      }
+    }
+    navigate(`/days/${day.id}/trades/new`);
+  };
 
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Trades</h2>
-        <Button size="sm" onClick={add}>
-          Add trade
+        <Button size="sm" onClick={() => void add()} disabled={saving}>
+          {saving ? 'Saving day…' : 'Add trade'}
         </Button>
       </div>
       {trades.isPending ? (
