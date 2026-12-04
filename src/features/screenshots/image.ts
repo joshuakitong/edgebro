@@ -64,8 +64,19 @@ export const SLOT_NAMES: Record<Slot, string> = {
 };
 
 /** The timeframes a chart slot can be set to. */
-export const CHART_TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', 'D', 'W'];
+export const CHART_TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', 'D', 'W'];
 
 export function slotLabel(slot: Slot, timeframe: string | null) {
   return timeframe ? `${SLOT_NAMES[slot]} · ${timeframe}` : SLOT_NAMES[slot];
+}
+
+/**
+ * The MTF and LTF that follow an HTF one and two steps down the ladder (1h → 15m, 5m;
+ * D → 4h, 1h). The LTF stops at 1m. Null when there is nothing lower or the HTF is unknown.
+ */
+export function lowerTimeframes(htf: string): { mtf: string; ltf: string } | null {
+  const rank = CHART_TIMEFRAMES.indexOf(htf);
+  if (rank < 1) return null;
+  const mtf = CHART_TIMEFRAMES[rank - 1];
+  return { mtf, ltf: CHART_TIMEFRAMES[rank - 2] ?? mtf };
 }

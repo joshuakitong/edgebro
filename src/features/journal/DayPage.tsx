@@ -9,7 +9,8 @@ import { parseNumber } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Checkbox, Field, Input, Select, Textarea } from '../../ui/fields';
-import { CHART_TIMEFRAMES } from '../screenshots/image';
+import { lowerTimeframes } from '../screenshots/image';
+import { TimeframeSelect } from '../screenshots/TimeframeSelect';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/states';
 import { TradeRow } from '../trades/TradeRow';
 import { BiasPicker } from './BiasPicker';
@@ -121,6 +122,16 @@ function DayView({ day }: { day: TradingDay }) {
     setDraft((d) => ({ ...d, [key]: value }));
   }
 
+  /** Picking the HTF steps the MTF and LTF down with it; the others change only themselves. */
+  function setTimeframe(key: 'htf_tf' | 'mtf_tf' | 'ltf_tf', tf: string) {
+    const lower = key === 'htf_tf' ? lowerTimeframes(tf) : null;
+    setDraft((d) => ({
+      ...d,
+      [key]: tf,
+      ...(lower && { mtf_tf: lower.mtf, ltf_tf: lower.ltf }),
+    }));
+  }
+
   async function save() {
     const reason = merged.no_trade ? merged.no_trade_reason : null;
     await update.mutateAsync({
@@ -172,18 +183,15 @@ function DayView({ day }: { day: TradingDay }) {
         <div className="flex flex-col gap-4">
           {rows.map((r) => (
             <div key={r.name} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-              <div className="flex items-center gap-2 sm:w-36">
+              <div className="flex items-center gap-2 sm:min-w-36">
                 <span className="w-9 text-xs font-medium text-muted">{r.name}</span>
-                <Select
-                  aria-label={`${r.name} timeframe`}
+                <TimeframeSelect
+                  label={`${r.name} timeframe`}
                   value={merged[r.tfKey]}
-                  onChange={(e) => set(r.tfKey, e.target.value)}
-                  className="h-8 w-20"
-                >
-                  {timeframeOptions(merged[r.tfKey]).map((tf) => (
-                    <option key={tf}>{tf}</option>
-                  ))}
-                </Select>
+                  onChange={(tf) => setTimeframe(r.tfKey, tf)}
+                  className="h-8 w-24"
+                  inputClassName="h-8"
+                />
               </div>
               <BiasPicker
                 label={`${r.name} bias`}
@@ -379,9 +387,4 @@ function EndOfDay({ day }: { day: TradingDay }) {
       </div>
     </Card>
   );
-}
-
-/** The chart timeframes, plus a day's older free-text value so it still shows. */
-function timeframeOptions(current: string): string[] {
-  return CHART_TIMEFRAMES.includes(current) ? CHART_TIMEFRAMES : [current, ...CHART_TIMEFRAMES];
 }
