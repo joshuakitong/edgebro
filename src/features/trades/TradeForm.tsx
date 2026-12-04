@@ -24,9 +24,8 @@ import { TagPicker } from '../tags/TagPicker';
 import { LevelInput } from './LevelInput';
 import { GradeBadge } from './TradeBadges';
 import { resultFill, sizeLevels, type Derived, type DistUnit, type TradeDraft } from './tradeDraft';
+import { TimeframeSelect } from '../screenshots/TimeframeSelect';
 import { RESULT_TONE, rTone } from './tradeStyle';
-
-const POI_TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', 'D', 'W'];
 
 export interface TradeFormProps {
   draft: TradeDraft;
@@ -318,17 +317,13 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
       <div className="flex flex-col gap-2">
         <span className="text-xs font-medium text-muted">Point of interest</span>
         <div className="flex flex-wrap items-center gap-2">
-          <Select
-            aria-label="POI timeframe"
+          <TimeframeSelect
+            label="POI timeframe"
+            allowEmpty
             value={draft.poiTf}
-            onChange={(e) => set({ poiTf: e.target.value })}
-            className="w-20"
-          >
-            <option value="">-</option>
-            {POI_TIMEFRAMES.map((tf) => (
-              <option key={tf}>{tf}</option>
-            ))}
-          </Select>
+            onChange={(tf) => set({ poiTf: tf })}
+            className="w-24"
+          />
           <TagPicker
             kind="poi_type"
             label="POI type"

@@ -1,10 +1,10 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { cn } from '../../ui/cn';
-import { Select } from '../../ui/fields';
 import { Spinner } from '../../ui/Spinner';
 import { Section } from '../trades/TradeForm';
 import { ChartViewer } from './ChartViewer';
-import { CHART_TIMEFRAMES, SLOT_NAMES, SLOTS, type Slot } from './image';
+import { SLOT_NAMES, SLOTS, type Slot } from './image';
+import { TimeframeSelect } from './TimeframeSelect';
 import type { Charts } from './useCharts';
 
 export function ChartSection({
@@ -27,16 +27,13 @@ export function ChartSection({
       {isOutcome && (
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-muted">Outcome timeframe</span>
-          <Select
-            aria-label="Outcome timeframe"
-            className="h-8 w-20"
+          <TimeframeSelect
+            label="Outcome timeframe"
+            className="h-8 w-24"
+            inputClassName="h-8"
             value={charts.timeframeFor('outcome')}
-            onChange={(e) => charts.setTimeframe('outcome', e.target.value)}
-          >
-            {CHART_TIMEFRAMES.map((tf) => (
-              <option key={tf}>{tf}</option>
-            ))}
-          </Select>
+            onChange={(tf) => charts.setTimeframe('outcome', tf)}
+          />
         </div>
       )}
       <div className={cn('grid gap-2', !isOutcome && 'grid-cols-3')}>
@@ -89,16 +86,13 @@ function SlotTile({ slot, charts, wide }: { slot: Slot; charts: Charts; wide: bo
         ) : (
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="text-xs text-muted">{SLOT_NAMES[slot]}</span>
-            <Select
-              aria-label={`${SLOT_NAMES[slot]} timeframe`}
-              className="h-7 w-16 px-2 pr-6 text-xs"
+            <TimeframeSelect
+              label={`${SLOT_NAMES[slot]} timeframe`}
+              className="h-7 w-20 px-2 pr-6 text-xs"
+              inputClassName="h-7 w-12 px-2 text-xs"
               value={charts.timeframeFor(slot)}
-              onChange={(e) => charts.setTimeframe(slot, e.target.value)}
-            >
-              {CHART_TIMEFRAMES.map((tf) => (
-                <option key={tf}>{tf}</option>
-              ))}
-            </Select>
+              onChange={(tf) => charts.setTimeframe(slot, tf)}
+            />
           </div>
         )}
         {shot && (
