@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button';
 import { ErrorState, LoadingState } from '../../ui/states';
 import { CheckinsSection, type Levels } from '../checkins/CheckinsSection';
 import { ChartSection } from '../screenshots/ChartSlots';
+import { lowerTimeframes } from '../screenshots/image';
 import { OUTCOME_SLOTS, PLAN_SLOTS, useCharts } from '../screenshots/useCharts';
 import { GradeBadge, ResultLabel } from './TradeBadges';
 import {
@@ -93,7 +94,13 @@ export function TradeEditor({
   const charts = useCharts(
     trade?.id ?? null,
     { htf: draft.htfTf, mtf: draft.mtfTf, ltf: draft.ltfTf, outcome: draft.outcomeTf },
-    (slot, tf) => set({ [`${slot}Tf`]: tf } as Partial<TradeDraft>),
+    (slot, tf) => {
+      const lower = slot === 'htf' ? lowerTimeframes(tf) : null;
+      set({
+        [`${slot}Tf`]: tf,
+        ...(lower && { mtfTf: lower.mtf, ltfTf: lower.ltf }),
+      } as Partial<TradeDraft>);
+    },
   );
   const dirty = JSON.stringify(draft) !== baseline || charts.staged > 0;
 

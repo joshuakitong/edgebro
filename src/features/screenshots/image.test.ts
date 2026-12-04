@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { fitWithin, imageFromClipboard, pasteTarget, storagePath } from './image';
+import {
+  CHART_TIMEFRAMES,
+  fitWithin,
+  imageFromClipboard,
+  lowerTimeframes,
+  pasteTarget,
+  storagePath,
+} from './image';
 
 describe('image helpers', () => {
   it('downscales only images larger than the max edge, keeping aspect ratio', () => {
@@ -41,5 +48,27 @@ describe('slotLabel', () => {
     expect(slotLabel('htf', '4h')).toBe('HTF · 4h');
     expect(slotLabel('outcome', '15m')).toBe('Outcome · 15m');
     expect(slotLabel('ltf', null)).toBe('LTF');
+  });
+});
+
+describe('lowerTimeframes', () => {
+  it('steps the MTF and LTF down from the HTF', () => {
+    expect(lowerTimeframes('1h')).toEqual({ mtf: '15m', ltf: '5m' });
+    expect(lowerTimeframes('D')).toEqual({ mtf: '4h', ltf: '1h' });
+    expect(lowerTimeframes('4h')).toEqual({ mtf: '1h', ltf: '15m' });
+    expect(lowerTimeframes('W')).toEqual({ mtf: 'D', ltf: '4h' });
+    expect(lowerTimeframes('30m')).toBeNull();
+  });
+
+  it('stops at 1m', () => {
+    expect(lowerTimeframes('5m')).toEqual({ mtf: '1m', ltf: '1m' });
+    expect(lowerTimeframes('1m')).toBeNull();
+    expect(lowerTimeframes('2h')).toBeNull();
+  });
+});
+
+describe('CHART_TIMEFRAMES', () => {
+  it('has no 30m', () => {
+    expect(CHART_TIMEFRAMES).toEqual(['1m', '5m', '15m', '1h', '4h', 'D', 'W']);
   });
 });
