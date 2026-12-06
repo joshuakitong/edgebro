@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildReviewInput,
+  noTradeDaysText,
   MAX_REVIEW_TRADES,
   parseReview,
+  reviewInstructions,
   reviewPrompt,
   type ReviewTrade,
 } from './review';
@@ -141,5 +143,78 @@ describe('reviewPrompt', () => {
     });
     expect(text.indexOf('Find what repeats')).toBeLessThan(text.indexOf('Period: 2026-11-01'));
     expect(text).toContain('"focus_next": "string"');
+  });
+});
+
+describe('backtest review', () => {
+  const eod = { discipline: 7, psychology: 6, technical: 8, lessons: 'Wait', journal: null };
+
+  it('asks about setups only, without emotions or the end of day', () => {
+    const live = reviewInstructions('live');
+    const backtest = reviewInstructions('backtest');
+    expect(live).toContain('emotion tags');
+    expect(live).toContain('end-of-day review');
+    expect(backtest).toContain('backtesting journal');
+    expect(backtest).not.toContain('emotion tags');
+    expect(backtest).not.toContain('end-of-day');
+    expect(backtest).not.toContain('FTMO');
+    expect(backtest).toContain('"focus_next": "string"');
+  });
+
+  it('leaves emotions and end-of-day blocks out of backtest trades', () => {
+    const t = trade({ dayId: 'd1', endOfDay: eod });
+    const text = reviewPrompt([t], tag, { from: null, to: null, mode: 'backtest' });
+    expect(text).toContain('backtesting journal');
+    expect(text).not.toContain('pre emotions');
+    expect(text).not.toContain('End of day');
+    const liveText = buildReviewInput([t], tag, { from: null, to: null, mode: 'live' });
+    expect(liveText).toContain('pre emotions');
+    expect(liveText).toContain('End of day');
+  });
+});
+
+describe('prompt after the journal changes', () => {
+  it('explains the derived checklist and A+-only entry, and says extra confluence', () => {
+    for (const mode of ['live', 'backtest'] as const) {
+      const text = reviewInstructions(mode);
+      expect(text).toContain('works out from the trade itself');
+      expect(text).toContain('only lets me add a trade when every check is met');
+      expect(text).toContain('extra confluence');
+      expect(text).toContain('no trade days');
+    }
+  });
+
+  it("shows the POI timeframe, the trade's trend bias and the day's", () => {
+    const text = buildReviewInput(
+      [
+        trade({
+          poiTf: '15m',
+          tradeBias: 'bullish',
+          dayBiases: ['HTF 4h bullish', 'LTF 15m bearish'],
+        }),
+      ],
+      tag,
+      { from: null, to: null, mode: 'live' },
+    );
+    expect(text).toContain('POI FVG 15m');
+    expect(text).toContain('trend bias bullish (day: HTF 4h bullish, LTF 15m bearish)');
+  });
+
+  it('lists no trade days at the end with their reasons', () => {
+    const text = buildReviewInput([trade({})], tag, {
+      from: null,
+      to: null,
+      mode: 'backtest',
+      noTradeDays: [
+        { date: '2026-11-14', reason: 'Others', note: 'Power outage' },
+        { date: '2026-11-13', reason: 'High impact news', note: null },
+      ],
+    });
+    expect(
+      text
+        .trimEnd()
+        .endsWith('No trade days\n2026-11-13: High impact news\n2026-11-14: Power outage'),
+    ).toBe(true);
+    expect(noTradeDaysText([])).toBe('');
   });
 });

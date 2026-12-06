@@ -48,7 +48,20 @@ export async function prepareReview(period: ReviewPeriod): Promise<PreparedRevie
   if (period.account) q = q.eq('trading_day.account_id', period.account);
   if (period.from) q = q.gte('trading_day.date', period.from);
   if (period.to) q = q.lte('trading_day.date', period.to);
-  const [trades, tags] = await Promise.all([q, supabase.from('tags').select('id, kind, label')]);
+  let days = supabase
+    .from('trading_days')
+    .select('date, no_trade_reason, no_trade_note')
+    .eq('no_trade', true)
+    .eq('is_backtest', period.mode === 'backtest')
+    .limit(500);
+  if (period.account) days = days.eq('account_id', period.account);
+  if (period.from) days = days.gte('date', period.from);
+  if (period.to) days = days.lte('date', period.to);
+  const [trades, tags, satOut] = await Promise.all([
+    q,
+    supabase.from('tags').select('id, kind, label'),
+    days,
+  ]);
   const rows = unwrap(trades) as unknown as ReviewRow[];
   if (rows.length < MIN_REVIEW_TRADES) {
     throw new Error(`Pick a period with at least ${MIN_REVIEW_TRADES} trades.`);
@@ -56,7 +69,17 @@ export async function prepareReview(period: ReviewPeriod): Promise<PreparedRevie
   const byId = new Map(
     (unwrap(tags) as { id: string; kind: string; label: string }[]).map((t) => [t.id, t]),
   );
-  const prompt = reviewPrompt(rows.map(toReviewTrade), (id) => byId.get(id), period);
+  const noTradeDays = (
+    unwrap(satOut) as {
+      date: string;
+      no_trade_reason: string | null;
+      no_trade_note: string | null;
+    }[]
+  ).map((d) => ({ date: d.date, reason: d.no_trade_reason, note: d.no_trade_note }));
+  const prompt = reviewPrompt(rows.map(toReviewTrade), (id) => byId.get(id), {
+    ...period,
+    noTradeDays,
+  });
   return { ...period, prompt, tradeCount: Math.min(rows.length, MAX_REVIEW_TRADES) };
 }
 

@@ -24,11 +24,21 @@ export interface Review {
 
 const FENCE = '```';
 
-export const REVIEW_INSTRUCTIONS = `Review my XAUUSD trading journal for the period below. I day-trade the NY session on an FTMO prop account, mostly limit entries off 15m POIs with a liquidity sweep plus market shift entry model, set-and-forget with scheduled check-ins. Each trade carries a setup checklist (bias alignment, POI, entry model, inside a killzone, RR >= 2) that grades it A+ to F, plus entry model, confluence, mistake, trade management and emotion tags and free-text journals. On live days I also write an end-of-day review (discipline, psychology and technical scores out of 10, lessons and a journal); it follows that day's last trade. "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
+/** How the setup checklist and the grade work now; both modes share it. */
+const CHECKLIST = `Each trade has a setup checklist that the app works out from the trade itself, so it can't be ticked by hand: bias alignment (the trade's trend bias matches at least one of the day's HTF/MTF/LTF trend biases), a POI type picked, an entry model picked, a killzone picked, and an RR of 2 or more. It grades the trade A+ to F. The app only lets me add a trade when every check is met, so recent trades rate A+ and a lower grade means an older trade or a later edit: judge recent trades on their result, tags and journals rather than the grade.`;
 
-Find what repeats. A point belongs in the review only if the trades show it at least twice; cite the trades by their dates (and times when two share a day) in the evidence. Prefer process over outcome: a losing A+ trade that followed the plan is fine, a winning trade that broke it is a warning. Look for links I may not see, such as an emotion that precedes a mistake, a killzone or POI type that underperforms, check-ins that lead to moved stops, missed setups that would have worked, or ratings that don't predict results.
+const SAT_OUT = `Days I deliberately sat out ("no trade days") are listed at the end with the reason.`;
 
-Write in plain, direct second person ("you"). Keep each point to two or three sentences. Suggestions must be concrete rules I could follow tomorrow. If there are too few trades to say something with confidence, say so in the summary and keep the lists short. Never give financial advice about what to buy or sell.
+const LIVE_INTRO = `Review my XAUUSD trading journal for the period below. I day-trade the NY session on an FTMO prop account, mostly limit entries off 15m POIs with a liquidity sweep plus market shift entry model, set-and-forget with mid-trade check-ins. ${CHECKLIST} Trades also carry entry model, extra confluence, mistake, trade management and emotion tags and free-text journals. On live days I also write an end-of-day review (discipline, psychology and technical scores out of 10, lessons and a journal); it follows that day's last trade. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
+
+Find what repeats. A point belongs in the review only if the trades show it at least twice; cite the trades by their dates (and times when two share a day) in the evidence. Prefer process over outcome: a losing A+ trade that followed the plan is fine, a winning trade that broke it is a warning. Look for links I may not see, such as an emotion that precedes a mistake, a killzone, POI type or POI timeframe that underperforms, trades against one of the day's trend biases, check-ins that lead to moved stops, missed setups that would have worked, low end-of-day scores on the days that went wrong, or the reasons I sit days out.`;
+
+/** Backtests are replayed on past charts: no emotion tags, no end-of-day review, no money at risk. */
+const BACKTEST_INTRO = `Review my XAUUSD backtesting journal for the period below. These are backtest trades I took replaying the NY session on past charts, not live trades. I trade mostly limit entries off 15m POIs with a liquidity sweep plus market shift entry model, set-and-forget with check-ins. ${CHECKLIST} Trades also carry entry model, extra confluence, mistake and trade management tags and free-text journals. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
+
+Find what repeats. A point belongs in the review only if the trades show it at least twice; cite the trades by their dates (and times when two share a day) in the evidence. Prefer process over outcome: a losing A+ trade that followed the plan is fine, a winning trade that broke it is a warning. Look for links I may not see, such as a killzone, POI type or POI timeframe that underperforms, trades against one of the day's trend biases, check-ins that lead to moved stops, or missed setups that would have worked. Judge the setups and execution only: a backtest records no emotions, so don't comment on psychology.`;
+
+const REVIEW_RULES = `Write in plain, direct second person ("you"). Keep each point to two or three sentences. Suggestions must be concrete rules I could follow tomorrow. If there are too few trades to say something with confidence, say so in the summary and keep the lists short. Never give financial advice about what to buy or sell.
 
 Reply with one ${FENCE}json code block and nothing else. It must be a JSON object of exactly this shape, because I paste it back into my journal app, which shows it as the review:
 
@@ -39,6 +49,11 @@ Reply with one ${FENCE}json code block and nothing else. It must be a JSON objec
   "strengths": ["string"],
   "focus_next": "string"
 }`;
+
+/** What Claude is asked to do; the backtest version leaves out emotions and the end of day. */
+export function reviewInstructions(mode: 'live' | 'backtest'): string {
+  return `${mode === 'live' ? LIVE_INTRO : BACKTEST_INTRO}\n\n${REVIEW_RULES}`;
+}
 
 /** A trade row as the review query returns it: the trade with its links and its day. */
 export interface ReviewRow {
@@ -54,6 +69,8 @@ export interface ReviewRow {
   rating: ReportTrade['rating'];
   killzone: string | null;
   poi_type: string | null;
+  poi_tf: string | null;
+  trade_bias: string | null;
   followed_plan: boolean | null;
   result: Result | null;
   r_multiple: number | null;
@@ -79,11 +96,17 @@ export interface ReviewRow {
     eod_technical: number | null;
     eod_lessons: string | null;
     eod_journal: string | null;
+    htf_bias: string | null;
+    mtf_bias: string | null;
+    ltf_bias: string | null;
+    htf_tf: string;
+    mtf_tf: string;
+    ltf_tf: string;
   };
 }
 
 export const REVIEW_SELECT =
-  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(id, date, is_backtest, account_id, eod_discipline, eod_psychology, eod_technical, eod_lessons, eod_journal)';
+  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(id, date, is_backtest, account_id, eod_discipline, eod_psychology, eod_technical, eod_lessons, eod_journal, htf_bias, mtf_bias, ltf_bias, htf_tf, mtf_tf, ltf_tf)';
 
 export function toReviewTrade(r: ReviewRow): ReviewTrade {
   const d = r.trading_day;
@@ -107,6 +130,17 @@ export function toReviewTrade(r: ReviewRow): ReviewTrade {
     rating: r.rating,
     killzone: r.killzone,
     poi_type: r.poi_type,
+    poiTf: r.poi_tf,
+    tradeBias: r.trade_bias,
+    dayBiases: (
+      [
+        ['HTF', d.htf_tf, d.htf_bias],
+        ['MTF', d.mtf_tf, d.mtf_bias],
+        ['LTF', d.ltf_tf, d.ltf_bias],
+      ] as const
+    )
+      .filter(([, , bias]) => bias)
+      .map(([name, tf, bias]) => `${name} ${tf} ${bias}`),
     followed_plan: r.followed_plan,
     checks: {
       check_bias: r.check_bias,
@@ -177,12 +211,25 @@ export interface ReviewTrade extends ReportTrade {
   post_journal: string | null;
   notes: string | null;
   checkins: string[];
+  /** The trade's own trend bias and POI timeframe. */
+  tradeBias?: string | null;
+  poiTf?: string | null;
+  /** The day's trend biases the bias check compares against, e.g. "HTF 4h bullish". */
+  dayBiases?: string[];
+}
+
+/** A day the user sat out on purpose, with why. */
+export interface NoTradeDay {
+  date: string;
+  reason: string | null;
+  note: string | null;
 }
 
 export interface ReviewContext {
   from: string | null;
   to: string | null;
   mode: 'live' | 'backtest';
+  noTradeDays?: NoTradeDay[];
 }
 
 /** One compact line-block per trade, oldest first, so the model reads the period in order. */
@@ -197,6 +244,7 @@ export function buildReviewInput(
   const head = `Period: ${context.from ?? 'start'} to ${context.to ?? 'today'} · ${context.mode} trades · ${rows.length} trades${
     trades.length > rows.length ? ` (latest ${rows.length} of ${trades.length})` : ''
   }`;
+  const live = context.mode === 'live';
   const body = rows.map((t, i) => {
     const missed = (Object.keys(CHECKS) as CheckKey[])
       .filter((k) => !t.checks[k])
@@ -212,11 +260,18 @@ export function buildReviewInput(
     const lines = [
       `#${i + 1} ${t.date} ${nyTime(t.opened_at)} NY · ${t.direction} ${t.order_type} · result ${t.result ?? 'open'}${
         t.r_multiple != null ? ` (${t.r_multiple}R)` : ''
-      } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${t.poi_type ?? '?'}`,
+      } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${t.poi_type ?? '?'}${t.poiTf ? ` ${t.poiTf}` : ''}`,
+      t.tradeBias || t.dayBiases?.length
+        ? `trend bias ${t.tradeBias ?? 'none'}${t.dayBiases?.length ? ` (day: ${t.dayBiases.join(', ')})` : ''}`
+        : '',
       missed.length ? `missed checks: ${missed.join(', ')}` : 'all checks ticked',
       ...[...groups].map(([name, labels]) => `${name}: ${labels.join(', ')}`),
-      t.preEmotionIds.length ? `pre emotions: ${t.preEmotionIds.map(label).join(', ')}` : '',
-      t.postEmotionIds.length ? `post emotions: ${t.postEmotionIds.map(label).join(', ')}` : '',
+      live && t.preEmotionIds.length
+        ? `pre emotions: ${t.preEmotionIds.map(label).join(', ')}`
+        : '',
+      live && t.postEmotionIds.length
+        ? `post emotions: ${t.postEmotionIds.map(label).join(', ')}`
+        : '',
       t.followed_plan != null ? `followed plan: ${t.followed_plan ? 'yes' : 'no'}` : '',
       t.pre_journal ? `pre: ${clip(t.pre_journal, 400)}` : '',
       ...t.checkins.map((c, j) => `check-in ${j + 1}: ${clip(c, 250)}`),
@@ -226,10 +281,23 @@ export function buildReviewInput(
     const block = lines.filter(Boolean).join('\n');
     const next = rows[i + 1];
     const lastOfDay = !next || (next.dayId ?? next.date) !== (t.dayId ?? t.date);
-    const eod = lastOfDay ? endOfDayText(t.date, t.endOfDay) : '';
+    const eod = live && lastOfDay ? endOfDayText(t.date, t.endOfDay) : '';
     return eod ? `${block}\n\n${eod}` : block;
   });
-  return `${head}\n\n${body.join('\n\n')}`;
+  const sat = noTradeDaysText(context.noTradeDays ?? []);
+  return `${head}\n\n${body.join('\n\n')}${sat ? `\n\n${sat}` : ''}`;
+}
+
+/** The "no trade days" list, oldest first, or '' when there were none. */
+export function noTradeDaysText(days: NoTradeDay[]): string {
+  if (!days.length) return '';
+  const lines = [...days]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((d) => {
+      const why = d.reason === 'Others' ? d.note || 'other reason' : d.reason || 'no reason given';
+      return `${d.date}: ${clip(why, 200)}`;
+    });
+  return ['No trade days', ...lines].join('\n');
 }
 
 /** The day's end-of-day block, or '' when nothing was filled in. */
@@ -258,7 +326,7 @@ export function reviewPrompt(
   tag: (tagId: string) => ReviewTag | undefined,
   context: ReviewContext,
 ): string {
-  return `${REVIEW_INSTRUCTIONS}\n\n---\n\n${buildReviewInput(trades, tag, context)}\n`;
+  return `${reviewInstructions(context.mode)}\n\n---\n\n${buildReviewInput(trades, tag, context)}\n`;
 }
 
 function isPoint(v: unknown): v is ReviewPoint {
