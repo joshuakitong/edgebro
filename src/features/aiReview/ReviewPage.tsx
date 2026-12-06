@@ -73,7 +73,7 @@ export function ReviewPage() {
   return (
     <>
       <PageHeader title="AI review" />
-      <p className="mb-6 max-w-2xl text-muted">
+      <p className="mb-6 text-muted">
         Copy a period's trades (checklist misses, tags, emotions, journals and check-ins) for
         Claude, paste them into a Claude chat, then paste its reply back here. Claude points out
         what keeps repeating, what you may not be seeing, and one thing to focus on next. It runs on
