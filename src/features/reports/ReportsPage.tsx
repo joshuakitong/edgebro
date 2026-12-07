@@ -189,7 +189,10 @@ function Report({
       empty: 'Every trade ticked all five checks.',
     },
     { title: 'By killzone', rows: groupStats(trades, (t) => [t.killzone ?? 'None']) },
-    { title: 'By POI type', rows: groupStats(trades, (t) => (t.poi_type ? [t.poi_type] : [])) },
+    {
+      title: 'By POI type',
+      rows: groupStats(trades, (t) => t.poiTypes ?? (t.poi_type ? [t.poi_type] : [])),
+    },
     { title: 'By entry model', rows: groupStats(trades, ofKind('confluence'), labelOf) },
     { title: 'By confluence', rows: groupStats(trades, ofKind('secondary_poi'), labelOf) },
     {
