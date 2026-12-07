@@ -38,11 +38,11 @@ describe('tags', () => {
           .n;
       });
     const first = await count();
-    expect(first).toBe(38);
+    expect(first).toBe(39);
     await asUser(db, OWNER, (tx) =>
       tx.query("update public.tags set archived = true where label = 'Bored'"),
     );
-    expect(await count()).toBe(38);
+    expect(await count()).toBe(39);
   });
 
   it('does not seed for a stranger', async () => {
@@ -762,5 +762,19 @@ describe('extra POIs', () => {
       asUser(db, OWNER, (tx) => tx.query(`update public.trades set extra_pois = '{"tf":"5m"}'`)),
     ).rejects.toThrow();
     await db.close();
+  }, 60_000);
+});
+
+describe('Disc. Z confluence', () => {
+  it('adds Disc. Z once, after the existing extra confluences', async () => {
+    const MIGRATION = '20261213100000_disc_z_confluence.sql';
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, (tx) => tx.query('select public.ensure_default_tags()'));
+    await applyMigration(old, MIGRATION);
+    const rows = await old.query<{ label: string }>(
+      "select label from public.tags where kind = 'secondary_poi' order by sort",
+    );
+    expect(rows.rows.map((r) => r.label)).toEqual(['FGZ 0.5', 'FGZ 0.618', 'FGZ 0.768', 'Disc. Z']);
+    await old.close();
   }, 60_000);
 });
