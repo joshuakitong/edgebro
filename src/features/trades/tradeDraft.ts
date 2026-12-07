@@ -55,6 +55,8 @@ export interface TradeDraft {
   mtfTf: string;
   ltfTf: string;
   poiType: string | null;
+  /** POIs after the first, each with its own timeframe and type. */
+  extraPois: { tf: string; type: string | null }[];
   poiNote: string;
   secondaryPoiIds: string[];
   confluenceIds: string[];
@@ -111,6 +113,7 @@ export function newDraft(
     mtfTf: day.mtf_tf || '1h',
     ltfTf: day.ltf_tf || '15m',
     poiType: null,
+    extraPois: [],
     poiNote: '',
     secondaryPoiIds: [],
     confluenceIds: [],
@@ -167,6 +170,7 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     mtfTf: t.mtf_chart_tf ?? '1h',
     ltfTf: t.ltf_chart_tf ?? '15m',
     poiType: t.poi_type,
+    extraPois: (t.extra_pois ?? []).map((p) => ({ tf: p.tf ?? '', type: p.type })),
     poiNote: t.poi_note ?? '',
     secondaryPoiIds: linked('secondary_poi'),
     confluenceIds: linked('confluence'),
@@ -380,7 +384,7 @@ export function withAutoChecks(d: TradeDraft, dayBiases: (Bias | null)[]): Trade
   return {
     ...d,
     checkBias: d.tradeBias != null && dayBiases.includes(d.tradeBias),
-    checkPoi: !!d.poiType,
+    checkPoi: !!d.poiType || d.extraPois.some((p) => !!p.type),
     checkEntryModel: d.confluenceIds.length > 0,
     checkKillzone: !!d.killzone,
     checkRr: rr != null && rr >= 2,
@@ -433,6 +437,9 @@ export function toColumns(
     mtf_chart_tf: text(d.mtfTf),
     ltf_chart_tf: text(d.ltfTf),
     poi_type: d.poiType,
+    extra_pois: d.extraPois
+      .filter((p) => p.type || p.tf)
+      .map((p) => ({ tf: text(p.tf), type: p.type })),
     poi_note: text(d.poiNote),
     entry_model: text(d.entryModel),
     entries_exits: text(d.entriesExits),

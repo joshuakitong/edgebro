@@ -14,6 +14,7 @@ import {
   type Result,
 } from '../../domain/trade';
 import { formatMoney, formatSigned, parseNumber } from '../../lib/format';
+import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Chip } from '../../ui/Chip';
 import { cn } from '../../ui/cn';
@@ -315,7 +316,16 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
       </Field>
 
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-medium text-muted">Point of interest</span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-muted">Point of interest</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => set({ extraPois: [...draft.extraPois, { tf: '', type: null }] })}
+          >
+            + Add POI
+          </Button>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <TimeframeSelect
             label="POI timeframe"
@@ -333,6 +343,42 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
             onChange={(ids) => set({ poiType: labelOf(poiTypes, ids) })}
           />
         </div>
+        {draft.extraPois.map((poi, i) => {
+          const n = i + 2;
+          const typeId = idOf(poiTypes, poi.type);
+          const update = (patch: Partial<typeof poi>) =>
+            set({
+              extraPois: draft.extraPois.map((p, j) => (j === i ? { ...p, ...patch } : p)),
+            });
+          return (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <TimeframeSelect
+                label={`POI ${n} timeframe`}
+                allowEmpty
+                value={poi.tf}
+                onChange={(tf) => update({ tf })}
+                className="w-24"
+              />
+              <TagPicker
+                kind="poi_type"
+                label={`POI ${n} type`}
+                single
+                allowAdd={false}
+                selected={typeId ? [typeId] : []}
+                onChange={(ids) => update({ type: labelOf(poiTypes, ids) })}
+              />
+              <button
+                type="button"
+                aria-label={`Remove POI ${n}`}
+                title="Remove POI"
+                className="grid size-7 place-items-center rounded text-muted hover:bg-surface-raised hover:text-loss"
+                onClick={() => set({ extraPois: draft.extraPois.filter((_, j) => j !== i) })}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
         <Input
           aria-label="POI note"
           placeholder="POI note (optional)"
