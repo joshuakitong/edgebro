@@ -218,3 +218,14 @@ describe('prompt after the journal changes', () => {
     expect(noTradeDaysText([])).toBe('');
   });
 });
+
+describe('multiple POIs in the prompt', () => {
+  it('joins every POI on the trade line', () => {
+    const text = buildReviewInput([trade({ poiTf: '15m', extraPois: ['OB 5m', 'BSLQ'] })], tag, {
+      from: null,
+      to: null,
+      mode: 'live',
+    });
+    expect(text).toContain('POI FVG 15m + OB 5m + BSLQ');
+  });
+});

@@ -91,6 +91,12 @@ export type AccountInput = Pick<
   'name' | 'type' | 'platform' | 'starting_balance' | 'currency'
 >;
 
+/** One more POI a trade sits on; the first is the trade's poi_tf / poi_type. */
+export interface ExtraPoi {
+  tf: string | null;
+  type: string | null;
+}
+
 export interface Trade {
   id: string;
   trading_day_id: string;
@@ -109,6 +115,8 @@ export interface Trade {
   mtf_chart_tf: string | null;
   ltf_chart_tf: string | null;
   poi_type: string | null;
+  /** POIs after the first (poi_tf / poi_type). */
+  extra_pois: ExtraPoi[];
   poi_note: string | null;
   entry_model: string | null;
   entries_exits: string | null;

@@ -368,3 +368,30 @@ describe('resultFill', () => {
     expect(resultFill(draft({ entry: '4000' }), 'full_tp')).toEqual({ result: 'full_tp' });
   });
 });
+
+describe('extra POIs', () => {
+  it('meets the POI check when only an extra POI has a type', () => {
+    const d = draft({ poiType: null, extraPois: [{ tf: '', type: 'BSLQ' }] });
+    expect(withAutoChecks(d, []).checkPoi).toBe(true);
+    expect(withAutoChecks(draft({ poiType: null }), []).checkPoi).toBe(false);
+  });
+
+  it('saves filled extra POIs and drops empty rows', () => {
+    const cols = toColumns(
+      draft({
+        orderType: 'sell_limit',
+        entry: '4000',
+        extraPois: [
+          { tf: '5m', type: 'OB' },
+          { tf: '', type: null },
+          { tf: '', type: 'BSLQ' },
+        ],
+      }),
+      day,
+    );
+    expect(cols.extra_pois).toEqual([
+      { tf: '5m', type: 'OB' },
+      { tf: null, type: 'BSLQ' },
+    ]);
+  });
+});

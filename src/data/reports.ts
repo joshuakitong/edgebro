@@ -17,6 +17,12 @@ type Row = Trade & {
   trading_day: { date: string };
 };
 
+/** The trade's POI types, first POI first, each once. */
+export function poiTypesOf(t: Pick<Trade, 'poi_type' | 'extra_pois'>): string[] {
+  const all = [t.poi_type, ...(t.extra_pois ?? []).map((p) => p.type)];
+  return [...new Set(all.filter((x): x is string => !!x))];
+}
+
 export function toReportTrade(r: Row): ReportTrade {
   return {
     id: r.id,
@@ -30,6 +36,7 @@ export function toReportTrade(r: Row): ReportTrade {
     rating: r.rating,
     killzone: r.killzone,
     poi_type: r.poi_type,
+    poiTypes: poiTypesOf(r),
     followed_plan: r.followed_plan,
     checks: {
       check_bias: r.check_bias,

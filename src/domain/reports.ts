@@ -13,6 +13,8 @@ export interface ReportTrade extends StatTrade {
   rating: string | null;
   killzone: string | null;
   poi_type: string | null;
+  /** Every POI type on the trade, the first one included; falls back to `poi_type`. */
+  poiTypes?: string[];
   followed_plan: boolean | null;
   checks: Record<CheckKey, boolean>;
   tagIds: string[];

@@ -724,3 +724,43 @@ describe('no trade day', () => {
     await db.close();
   }, 60_000);
 });
+
+describe('extra POIs', () => {
+  it('defaults to none, keeps a list and refuses anything but a list', async () => {
+    const db = await freshDb();
+    const rows = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('P', 'personal') returning id",
+      );
+      const day = await tx.query<{ id: string }>(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-12') returning id",
+        [acc.rows[0].id],
+      );
+      const t = await tx.query<{ id: string }>(
+        "insert into public.trades (trading_day_id, order_type, direction, poi_tf, poi_type) values ($1, 'market', 'buy', '15m', 'FVG') returning id",
+        [day.rows[0].id],
+      );
+      const before = await tx.query('select extra_pois from public.trades');
+      await tx.query(
+        `update public.trades set extra_pois = '[{"tf":"5m","type":"OB"},{"tf":null,"type":"BSLQ"}]' where id = $1`,
+        [t.rows[0].id],
+      );
+      const after = await tx.query('select poi_type, extra_pois from public.trades');
+      return [before.rows[0], after.rows[0]];
+    });
+    expect(rows).toEqual([
+      { extra_pois: [] },
+      {
+        poi_type: 'FVG',
+        extra_pois: [
+          { tf: '5m', type: 'OB' },
+          { tf: null, type: 'BSLQ' },
+        ],
+      },
+    ]);
+    await expect(
+      asUser(db, OWNER, (tx) => tx.query(`update public.trades set extra_pois = '{"tf":"5m"}'`)),
+    ).rejects.toThrow();
+    await db.close();
+  }, 60_000);
+});
