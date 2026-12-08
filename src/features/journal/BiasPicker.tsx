@@ -6,14 +6,16 @@ export function BiasPicker({
   value,
   onChange,
   label,
+  options = Object.keys(BIASES) as Bias[],
 }: {
+  options?: Bias[];
   value: Bias | null;
   onChange: (b: Bias | null) => void;
   label: string;
 }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
-      {(Object.keys(BIASES) as Bias[]).map((b) => (
+      {options.map((b) => (
         <Chip
           key={b}
           tone={BIAS_TONE[b]}

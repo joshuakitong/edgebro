@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  biasForDirection,
   slDistanceForRisk,
   directionFor,
   distance,
@@ -144,5 +145,13 @@ describe('slDistanceForRisk', () => {
   it('needs a balance, a risk and a lot', () => {
     expect(slDistanceForRisk(0, 1, 1)).toBeNull();
     expect(slDistanceForRisk(100000, 1, 0)).toBeNull();
+  });
+});
+
+describe('biasForDirection', () => {
+  it('maps buy to bullish and sell to bearish', () => {
+    expect(biasForDirection('buy')).toBe('bullish');
+    expect(biasForDirection('sell')).toBe('bearish');
+    expect(biasForDirection(null)).toBeNull();
   });
 });
