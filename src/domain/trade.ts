@@ -60,6 +60,14 @@ export function directionFor(orderType: OrderType, chosen: Direction | null): Di
   return chosen;
 }
 
+/** A trade's trend bias follows its side: buy → bullish, sell → bearish. */
+export function biasForDirection(dir: Direction | null): Bias | null {
+  return dir === 'buy' ? 'bullish' : dir === 'sell' ? 'bearish' : null;
+}
+
+/** A trade's trend bias options; consolidating is only for the day's bias. */
+export const TRADE_BIASES: Bias[] = ['bullish', 'bearish'];
+
 export function slFromDistance(
   entry: number,
   dist: number,
