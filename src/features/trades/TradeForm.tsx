@@ -6,6 +6,9 @@ import {
   LOT_QUICK_PICKS,
   ORDER_TYPES,
   RESULTS,
+  biasForDirection,
+  directionFor,
+  TRADE_BIASES,
   SYMBOLS,
   toPips,
   type CheckKey,
@@ -120,13 +123,19 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
   const sized = (patch: Partial<TradeDraft>) =>
     set({ ...patch, ...(sizeLevels({ ...draft, ...patch }, balance) ?? {}) });
   const pct = parseNumber(draft.riskPercent);
+  // Picking a side sets the trend bias to match it (buy → bullish, sell → bearish).
+  const withSide = (patch: Partial<TradeDraft>): Partial<TradeDraft> => {
+    const next = { ...draft, ...patch };
+    const bias = biasForDirection(directionFor(next.orderType, next.chosenDirection));
+    return bias ? { ...patch, tradeBias: bias } : patch;
+  };
   return (
     <Section title="Order">
       <div className="flex flex-wrap items-end gap-3">
         <Segmented<OrderType>
           label="Order type"
           value={draft.orderType}
-          onChange={(v) => set({ orderType: v })}
+          onChange={(v) => set(withSide({ orderType: v }))}
           options={(Object.keys(ORDER_TYPES) as OrderType[]).map((v) => ({
             value: v,
             label: ORDER_TYPES[v],
@@ -136,7 +145,7 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
           <Segmented<Direction | ''>
             label="Direction"
             value={draft.chosenDirection ?? ''}
-            onChange={(v) => set({ chosenDirection: v || null })}
+            onChange={(v) => set(withSide({ chosenDirection: v || null }))}
             options={[
               { value: 'buy', label: 'Buy' },
               { value: 'sell', label: 'Sell' },
@@ -309,6 +318,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
         {() => (
           <BiasPicker
             label="Trend bias"
+            options={TRADE_BIASES}
             value={draft.tradeBias}
             onChange={(b) => set({ tradeBias: b })}
           />
