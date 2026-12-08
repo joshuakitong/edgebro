@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildReviewInput,
+  dayFlipText,
   noTradeDaysText,
   MAX_REVIEW_TRADES,
   parseReview,
@@ -198,6 +199,52 @@ describe('prompt after the journal changes', () => {
     );
     expect(text).toContain('POI FVG 15m');
     expect(text).toContain('trend bias bullish (day: HTF 4h bullish, LTF 15m bearish)');
+  });
+
+  it("adds the day's trend flip after its morning biases", () => {
+    const text = buildReviewInput(
+      [
+        trade({
+          tradeBias: 'bearish',
+          dayBiases: ['HTF 4h bullish', 'LTF 15m bullish'],
+          dayFlip: 'from NY noon: LTF 15m bearish',
+        }),
+      ],
+      tag,
+      { from: null, to: null, mode: 'live' },
+    );
+    expect(text).toContain(
+      'trend bias bearish (day: HTF 4h bullish, LTF 15m bullish → from NY noon: LTF 15m bearish)',
+    );
+  });
+
+  it('describes a flip by the biases that changed', () => {
+    const day = {
+      id: 'd',
+      date: '2026-11-12',
+      eod_discipline: null,
+      eod_psychology: null,
+      eod_technical: null,
+      eod_lessons: null,
+      eod_journal: null,
+      htf_bias: 'bullish',
+      mtf_bias: null,
+      ltf_bias: 'bullish',
+      htf_tf: '4h',
+      mtf_tf: '1h',
+      ltf_tf: '15m',
+      trend_flipped: true,
+      flip_killzone: 'NY noon',
+      flip_htf_bias: 'bullish',
+      flip_mtf_bias: null,
+      flip_ltf_bias: 'bearish',
+    };
+    expect(dayFlipText(day)).toBe('from NY noon: LTF 15m bearish');
+    expect(dayFlipText({ ...day, flip_ltf_bias: 'bullish' })).toBe(
+      'from NY noon: HTF 4h bullish, LTF 15m bullish',
+    );
+    expect(dayFlipText({ ...day, trend_flipped: false })).toBe('');
+    expect(dayFlipText({ ...day, flip_killzone: null })).toBe('');
   });
 
   it('lists no trade days at the end with their reasons', () => {

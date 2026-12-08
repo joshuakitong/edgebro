@@ -61,6 +61,11 @@ export interface TradingDay {
   no_trade: boolean;
   no_trade_reason: string | null;
   no_trade_note: string | null;
+  trend_flipped: boolean;
+  flip_killzone: string | null;
+  flip_htf_bias: Bias | null;
+  flip_mtf_bias: Bias | null;
+  flip_ltf_bias: Bias | null;
   created_at: string;
   account?: Pick<Account, 'name' | 'currency' | 'type' | 'starting_balance'> | null;
 }
@@ -83,6 +88,11 @@ export type TradingDayPatch = Partial<
     | 'no_trade'
     | 'no_trade_reason'
     | 'no_trade_note'
+    | 'trend_flipped'
+    | 'flip_killzone'
+    | 'flip_htf_bias'
+    | 'flip_mtf_bias'
+    | 'flip_ltf_bias'
   >
 >;
 

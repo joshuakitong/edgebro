@@ -25,7 +25,7 @@ export interface Review {
 const FENCE = '```';
 
 /** How the setup checklist and the grade work now; both modes share it. */
-const CHECKLIST = `Each trade has a setup checklist that the app works out from the trade itself, so it can't be ticked by hand: bias alignment (the trade's trend bias matches at least one of the day's HTF/MTF/LTF trend biases), a POI type picked, an entry model picked, a killzone picked, and an RR of 2 or more. It grades the trade A+ to F. The app only lets me add a trade when every check is met, so recent trades rate A+ and a lower grade means an older trade or a later edit: judge recent trades on their result, tags and journals rather than the grade.`;
+const CHECKLIST = `Each trade has a setup checklist that the app works out from the trade itself, so it can't be ticked by hand: bias alignment (the trade's trend bias matches at least one of the day's HTF/MTF/LTF trend biases; when the trend flipped mid-session, shown as "→ from <killzone>: …", trades in that killzone or later are checked against the flipped biases), a POI type picked, an entry model picked, a killzone picked, and an RR of 2 or more. It grades the trade A+ to F. The app only lets me add a trade when every check is met, so recent trades rate A+ and a lower grade means an older trade or a later edit: judge recent trades on their result, tags and journals rather than the grade.`;
 
 const SAT_OUT = `Days I deliberately sat out ("no trade days") are listed at the end with the reason.`;
 
@@ -103,11 +103,35 @@ export interface ReviewRow {
     htf_tf: string;
     mtf_tf: string;
     ltf_tf: string;
+    trend_flipped?: boolean;
+    flip_killzone?: string | null;
+    flip_htf_bias?: string | null;
+    flip_mtf_bias?: string | null;
+    flip_ltf_bias?: string | null;
   };
 }
 
 export const REVIEW_SELECT =
-  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(id, date, is_backtest, account_id, eod_discipline, eod_psychology, eod_technical, eod_lessons, eod_journal, htf_bias, mtf_bias, ltf_bias, htf_tf, mtf_tf, ltf_tf)';
+  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(id, date, is_backtest, account_id, eod_discipline, eod_psychology, eod_technical, eod_lessons, eod_journal, htf_bias, mtf_bias, ltf_bias, htf_tf, mtf_tf, ltf_tf, trend_flipped, flip_killzone, flip_htf_bias, flip_mtf_bias, flip_ltf_bias)';
+
+/**
+ * The day's flip, e.g. "from NY noon: LTF 15m bearish": the flipped biases that differ from the
+ * morning's (all of them when none differ), or '' when the day didn't flip.
+ */
+export function dayFlipText(d: ReviewRow['trading_day']): string {
+  if (!d.trend_flipped || !d.flip_killzone) return '';
+  const sets = [
+    ['HTF', d.htf_tf, d.htf_bias, d.flip_htf_bias],
+    ['MTF', d.mtf_tf, d.mtf_bias, d.flip_mtf_bias],
+    ['LTF', d.ltf_tf, d.ltf_bias, d.flip_ltf_bias],
+  ] as const;
+  const set = sets.filter(([, , , flip]) => flip);
+  const changed = set.filter(([, , before, flip]) => flip !== before);
+  const shown = (changed.length ? changed : set).map(
+    ([name, tf, , flip]) => `${name} ${tf} ${flip}`,
+  );
+  return shown.length ? `from ${d.flip_killzone}: ${shown.join(', ')}` : '';
+}
 
 export function toReviewTrade(r: ReviewRow): ReviewTrade {
   const d = r.trading_day;
@@ -145,6 +169,7 @@ export function toReviewTrade(r: ReviewRow): ReviewTrade {
     )
       .filter(([, , bias]) => bias)
       .map(([name, tf, bias]) => `${name} ${tf} ${bias}`),
+    dayFlip: dayFlipText(d),
     followed_plan: r.followed_plan,
     checks: {
       check_bias: r.check_bias,
@@ -222,6 +247,8 @@ export interface ReviewTrade extends ReportTrade {
   extraPois?: string[];
   /** The day's trend biases the bias check compares against, e.g. "HTF 4h bullish". */
   dayBiases?: string[];
+  /** The day's mid-session flip, e.g. "from NY noon: LTF 15m bearish". */
+  dayFlip?: string;
 }
 
 /** A day the user sat out on purpose, with why. */
@@ -267,8 +294,8 @@ export function buildReviewInput(
       `#${i + 1} ${t.date} ${nyTime(t.opened_at)} NY · ${t.direction} ${t.order_type} · result ${t.result ?? 'open'}${
         t.r_multiple != null ? ` (${t.r_multiple}R)` : ''
       } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${[`${t.poi_type ?? '?'}${t.poiTf ? ` ${t.poiTf}` : ''}`, ...(t.extraPois ?? [])].join(' + ')}`,
-      t.tradeBias || t.dayBiases?.length
-        ? `trend bias ${t.tradeBias ?? 'none'}${t.dayBiases?.length ? ` (day: ${t.dayBiases.join(', ')})` : ''}`
+      t.tradeBias || t.dayBiases?.length || t.dayFlip
+        ? `trend bias ${t.tradeBias ?? 'none'}${dayBiasText(t)}`
         : '',
       missed.length ? `missed checks: ${missed.join(', ')}` : 'all checks ticked',
       ...[...groups].map(([name, labels]) => `${name}: ${labels.join(', ')}`),
@@ -292,6 +319,12 @@ export function buildReviewInput(
   });
   const sat = noTradeDaysText(context.noTradeDays ?? []);
   return `${head}\n\n${body.join('\n\n')}${sat ? `\n\n${sat}` : ''}`;
+}
+
+/** " (day: HTF 4h bullish → from NY noon: LTF 15m bearish)", or '' with no day biases. */
+function dayBiasText(t: ReviewTrade): string {
+  const parts = [t.dayBiases?.join(', '), t.dayFlip && `→ ${t.dayFlip}`].filter(Boolean);
+  return parts.length ? ` (day: ${parts.join(' ')})` : '';
 }
 
 /** The "no trade days" list, oldest first, or '' when there were none. */
