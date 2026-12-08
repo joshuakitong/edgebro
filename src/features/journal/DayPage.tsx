@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { removeScreenshotFiles } from '../../data/screenshots';
+import { tagsOfKind, useTags } from '../../data/tags';
 import { useDayTrades } from '../../data/trades';
 import { useDeleteDay, useMoveDay, useTradingDay, useUpdateDay } from '../../data/tradingDays';
 import type { TradingDay, TradingDayPatch } from '../../data/types';
@@ -132,10 +133,35 @@ function DayView({ day }: { day: TradingDay }) {
     }));
   }
 
+  /** Ticking "Trend flipped" starts the flipped set from the morning's biases. */
+  function setFlipped(on: boolean) {
+    setDraft((d) => {
+      const m = { ...day, ...d };
+      const empty = !m.flip_htf_bias && !m.flip_mtf_bias && !m.flip_ltf_bias;
+      return {
+        ...d,
+        trend_flipped: on,
+        ...(on &&
+          empty && {
+            flip_htf_bias: m.htf_bias,
+            flip_mtf_bias: m.mtf_bias,
+            flip_ltf_bias: m.ltf_bias,
+          }),
+      };
+    });
+  }
+
   async function save() {
     const reason = merged.no_trade ? merged.no_trade_reason : null;
+    const flipped = merged.trend_flipped;
     await update.mutateAsync({
       ...draft,
+      ...(!flipped && {
+        flip_killzone: null,
+        flip_htf_bias: null,
+        flip_mtf_bias: null,
+        flip_ltf_bias: null,
+      }),
       day_note: (merged.day_note ?? '').trim() || null,
       no_trade_reason: reason,
       no_trade_note: reason === OTHER_REASON ? (merged.no_trade_note ?? '').trim() || null : null,
@@ -151,9 +177,9 @@ function DayView({ day }: { day: TradingDay }) {
   }
 
   const rows = [
-    { tfKey: 'htf_tf', biasKey: 'htf_bias', name: 'HTF' },
-    { tfKey: 'mtf_tf', biasKey: 'mtf_bias', name: 'MTF' },
-    { tfKey: 'ltf_tf', biasKey: 'ltf_bias', name: 'LTF' },
+    { tfKey: 'htf_tf', biasKey: 'htf_bias', flipKey: 'flip_htf_bias', name: 'HTF' },
+    { tfKey: 'mtf_tf', biasKey: 'mtf_bias', flipKey: 'flip_mtf_bias', name: 'MTF' },
+    { tfKey: 'ltf_tf', biasKey: 'ltf_bias', flipKey: 'flip_ltf_bias', name: 'LTF' },
   ] as const;
 
   return (
@@ -201,6 +227,7 @@ function DayView({ day }: { day: TradingDay }) {
             </div>
           ))}
         </div>
+        <TrendFlip merged={merged} rows={rows} onFlipped={setFlipped} set={set} />
         <Field label="Day note" hint="e.g. bank holiday, FOMC at 2pm NY.">
           {(id) => (
             <Textarea
@@ -256,6 +283,82 @@ function DayView({ day }: { day: TradingDay }) {
         <DayTrades day={day} beforeAdd={dirty ? save : undefined} saving={update.isPending} />
       )}
       {!day.is_backtest && <EndOfDay day={day} />}
+    </div>
+  );
+}
+
+type BiasRow = {
+  tfKey: 'htf_tf' | 'mtf_tf' | 'ltf_tf';
+  flipKey: 'flip_htf_bias' | 'flip_mtf_bias' | 'flip_ltf_bias';
+  name: string;
+};
+
+/** "Trend flipped": from the picked killzone on, trades are checked against a second bias set. */
+function TrendFlip({
+  merged,
+  rows,
+  onFlipped,
+  set,
+}: {
+  merged: TradingDay;
+  rows: readonly BiasRow[];
+  onFlipped: (on: boolean) => void;
+  set: <K extends keyof TradingDayPatch>(key: K, value: TradingDayPatch[K]) => void;
+}) {
+  const tags = useTags();
+  const killzones = tagsOfKind(tags.data, 'killzone')
+    .slice()
+    .sort((a, b) => a.sort - b.sort)
+    .map((t) => t.label);
+  if (merged.flip_killzone && !killzones.includes(merged.flip_killzone))
+    killzones.push(merged.flip_killzone);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Checkbox
+          label="Trend flipped"
+          checked={merged.trend_flipped}
+          onChange={(e) => onFlipped(e.target.checked)}
+        />
+        {merged.trend_flipped && (
+          <Select
+            aria-label="Flipped from"
+            className="w-44"
+            value={merged.flip_killzone ?? ''}
+            onChange={(e) => set('flip_killzone', e.target.value || null)}
+          >
+            <option value="">Flipped from…</option>
+            {killzones.map((k) => (
+              <option key={k} value={k}>
+                From {k}
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
+      {merged.trend_flipped && (
+        <div className="flex flex-col gap-4 border-l-2 border-border pl-4">
+          {rows.map((r) => (
+            <div key={r.name} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+              <div className="flex items-center gap-2 sm:min-w-32">
+                <span className="w-9 text-xs font-medium text-muted">{r.name}</span>
+                <span className="text-xs text-muted">{merged[r.tfKey]}</span>
+              </div>
+              <BiasPicker
+                label={`Flipped ${r.name} bias`}
+                value={merged[r.flipKey]}
+                onChange={(b) => set(r.flipKey, b)}
+              />
+            </div>
+          ))}
+          <p className="text-xs text-muted">
+            {merged.flip_killzone
+              ? `Trades from ${merged.flip_killzone} on are checked against these biases.`
+              : 'Pick the killzone the trend flipped in.'}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

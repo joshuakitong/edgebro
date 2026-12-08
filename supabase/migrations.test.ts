@@ -778,3 +778,38 @@ describe('Disc. Z confluence', () => {
     await old.close();
   }, 60_000);
 });
+
+describe('trend flip', () => {
+  it('starts unflipped and keeps a flip killzone with its own biases', async () => {
+    const db = await freshDb();
+    const rows = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('P', 'personal') returning id",
+      );
+      await tx.query(
+        "insert into public.trading_days (account_id, date, ltf_bias) values ($1, '2026-11-12', 'bullish')",
+        [acc.rows[0].id],
+      );
+      const before = await tx.query(
+        'select trend_flipped, flip_killzone, flip_ltf_bias from public.trading_days',
+      );
+      await tx.query(
+        "update public.trading_days set trend_flipped = true, flip_killzone = 'NY noon', flip_ltf_bias = 'bearish'",
+      );
+      const after = await tx.query(
+        'select trend_flipped, flip_killzone, flip_ltf_bias from public.trading_days',
+      );
+      return [before.rows[0], after.rows[0]];
+    });
+    expect(rows).toEqual([
+      { trend_flipped: false, flip_killzone: null, flip_ltf_bias: null },
+      { trend_flipped: true, flip_killzone: 'NY noon', flip_ltf_bias: 'bearish' },
+    ]);
+    await expect(
+      asUser(db, OWNER, (tx) =>
+        tx.query("update public.trading_days set flip_htf_bias = 'sideways'"),
+      ),
+    ).rejects.toThrow();
+    await db.close();
+  }, 60_000);
+});

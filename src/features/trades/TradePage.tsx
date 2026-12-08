@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { initialLevel, useCheckins } from '../../data/checkins';
 import { removeScreenshotFiles } from '../../data/screenshots';
-import { useTags } from '../../data/tags';
-import { useDeleteTrade, useSaveTrade, useTrade, useTradeNeighbors } from '../../data/trades';
+import { tagsOfKind, useTags } from '../../data/tags';
+import { useDeleteTrade, useSaveTrade, useTrade } from '../../data/trades';
 import { useTradingDay } from '../../data/tradingDays';
 import type { TradeDetail, TradingDay } from '../../data/types';
 import { formatDay } from '../../domain/time';
+import { dayBiasesAt } from '../../domain/trendFlip';
 import { ORDER_TYPES } from '../../domain/trade';
 import { Button } from '../../ui/Button';
 import { ErrorState, LoadingState } from '../../ui/states';
@@ -86,9 +87,17 @@ export function TradeEditor({
   const save = useSaveTrade();
   const remove = useDeleteTrade();
   const navigate = useNavigate();
+  const tags = useTags();
+  const killzoneOrder = useMemo(
+    () =>
+      tagsOfKind(tags.data, 'killzone', true)
+        .sort((a, b) => a.sort - b.sort)
+        .map((t) => t.label),
+    [tags.data],
+  );
   const checked = useMemo(
-    () => withAutoChecks(draft, [day.htf_bias, day.mtf_bias, day.ltf_bias]),
-    [draft, day.htf_bias, day.mtf_bias, day.ltf_bias],
+    () => withAutoChecks(draft, dayBiasesAt(day, draft.killzone, killzoneOrder)),
+    [draft, day, killzoneOrder],
   );
   const derived = useMemo(() => derive(checked, initialSl), [checked, initialSl]);
   const charts = useCharts(
@@ -236,7 +245,6 @@ function TradeHeader({
   draft: TradeDraft;
   grade: ReturnType<typeof derive>['rating'];
 }) {
-  const neighbors = useTradeNeighbors(trade);
   const direction = derive(draft).direction;
 
   return (
@@ -270,29 +278,6 @@ function TradeHeader({
           </div>
         )}
       </div>
-      {trade && (
-        <div className="flex gap-1">
-          <NavButton to={neighbors.data?.prev?.id} label="← Previous" />
-          <NavButton to={neighbors.data?.next?.id} label="Next →" />
-        </div>
-      )}
     </div>
-  );
-}
-
-function NavButton({ to, label }: { to: string | undefined; label: string }) {
-  if (!to)
-    return (
-      <Button variant="ghost" size="sm" disabled>
-        {label}
-      </Button>
-    );
-  return (
-    <Link
-      to={`/trades/${to}`}
-      className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium text-muted hover:bg-surface-raised hover:text-text"
-    >
-      {label}
-    </Link>
   );
 }
