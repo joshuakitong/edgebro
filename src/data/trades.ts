@@ -74,33 +74,6 @@ export function useDeleteTrade() {
   });
 }
 
-type Neighbor = { id: string } | null;
-
-/** Previous and next trade in the same mode (live or backtest), by entry time. */
-export function useTradeNeighbors(trade: TradeDetail | undefined) {
-  return useQuery({
-    queryKey: ['trades', 'neighbors', trade?.id],
-    enabled: !!trade,
-    queryFn: async () => {
-      const t = trade!;
-      const at = t.opened_at ?? t.created_at;
-      const base = () =>
-        supabase
-          .from('trades')
-          .select('id, trading_days!inner(is_backtest)')
-          .eq('trading_days.is_backtest', t.trading_day.is_backtest)
-          .neq('id', t.id)
-          .not('opened_at', 'is', null);
-      const [prev, next] = await Promise.all([
-        base().lt('opened_at', at).order('opened_at', { ascending: false }).limit(1),
-        base().gt('opened_at', at).order('opened_at', { ascending: true }).limit(1),
-      ]);
-      const first = (r: typeof prev): Neighbor => (unwrap(r) as { id: string }[])[0] ?? null;
-      return { prev: first(prev), next: first(next) };
-    },
-  });
-}
-
 export function useTradeList(f: TradeFilters) {
   return useQuery({
     queryKey: ['trades', 'list', f],
