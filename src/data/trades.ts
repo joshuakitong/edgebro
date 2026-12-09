@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { unwrap } from './queryClient';
-import type { TradeFilters } from '../features/tradeList/filters';
+import { loggedBounds, usesLoggedDate, type TradeFilters } from '../features/tradeList/filters';
 import type { Trade, TradeColumns, TradeDetail, TradeListItem } from './types';
 
 const DETAIL_SELECT =
@@ -86,8 +86,14 @@ export function useTradeList(f: TradeFilters) {
         .eq('trading_day.is_backtest', f.mode === 'backtest')
         .limit(2000);
       if (f.account) q = q.eq('trading_day.account_id', f.account);
-      if (f.from) q = q.gte('trading_day.date', f.from);
-      if (f.to) q = q.lte('trading_day.date', f.to);
+      if (usesLoggedDate(f)) {
+        const { gte, lt } = loggedBounds(f.from, f.to);
+        if (gte) q = q.gte('created_at', gte);
+        if (lt) q = q.lt('created_at', lt);
+      } else {
+        if (f.from) q = q.gte('trading_day.date', f.from);
+        if (f.to) q = q.lte('trading_day.date', f.to);
+      }
       if (f.killzone) q = q.eq('killzone', f.killzone);
       if (f.imported) q = q.eq('is_imported', true);
       if (f.ratings.length) q = q.in('rating', f.ratings);
