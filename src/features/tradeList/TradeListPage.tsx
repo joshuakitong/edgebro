@@ -192,18 +192,11 @@ function FilterBar({
         </Select>
       </div>
       {filters.mode === 'backtest' && (
-        <div className="flex flex-col gap-0.5">
-          <Checkbox
-            label="Sort by date logged"
-            checked={filters.byLogged}
-            onChange={(e) => update({ byLogged: e.target.checked })}
-          />
-          <p className="text-xs text-muted">
-            {filters.byLogged
-              ? 'Ordered by when you journaled each backtest trade.'
-              : "Ordered by each trade's own date and entry time. Tick to order by when you journaled them."}
-          </p>
-        </div>
+        <Checkbox
+          label="Sort by date logged"
+          checked={filters.byLogged}
+          onChange={(e) => update({ byLogged: e.target.checked })}
+        />
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-muted">Result</span>
