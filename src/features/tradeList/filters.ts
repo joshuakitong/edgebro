@@ -1,3 +1,4 @@
+import { shiftIsoDays, zonedToUtc } from '../../domain/time';
 import type { Grade, Result } from '../../domain/trade';
 
 export type ResultFilter = Result | 'open';
@@ -12,7 +13,7 @@ export interface TradeFilters {
   to: string | null;
   imported: boolean;
   sort: 'desc' | 'asc';
-  /** Backtest only: order by when the trade was logged instead of the trade's own time. */
+  /** Backtest only: sort and date-filter by when the trade was logged, not the trade's time. */
   byLogged: boolean;
 }
 
@@ -88,6 +89,25 @@ export function activeFilterCount(f: TradeFilters): number {
     (f.from || f.to ? 1 : 0) +
     (f.imported ? 1 : 0)
   );
+}
+
+/** True when the list sorts and date-filters by when trades were logged. */
+export function usesLoggedDate(f: Pick<TradeFilters, 'mode' | 'byLogged'>): boolean {
+  return f.mode === 'backtest' && f.byLogged;
+}
+
+/**
+ * The From/To dates (Philippine days) as UTC bounds on when a trade was logged: from the start
+ * of From up to, not including, the start of the day after To.
+ */
+export function loggedBounds(
+  from: string | null,
+  to: string | null,
+): { gte: string | null; lt: string | null } {
+  return {
+    gte: from ? zonedToUtc(from, '00:00') : null,
+    lt: to ? shiftIsoDays(zonedToUtc(to, '00:00'), 1) : null,
+  };
 }
 
 export function toggle<T>(list: T[], value: T): T[] {

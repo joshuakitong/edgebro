@@ -4,7 +4,9 @@ import {
   EMPTY_FILTERS,
   filtersToParams,
   parseFilters,
+  loggedBounds,
   sortTrades,
+  usesLoggedDate,
   toggle,
 } from './filters';
 
@@ -59,6 +61,16 @@ describe('trade filters', () => {
     ];
     expect(sortTrades(rows, 'desc').map((r) => r.id)).toEqual(['c', 'b', 'a']);
     expect(sortTrades(rows, 'asc').map((r) => r.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('filters logged dates by whole Philippine days, backtest only', () => {
+    expect(loggedBounds('2026-12-01', '2026-12-10')).toEqual({
+      gte: '2026-11-30T16:00:00.000Z',
+      lt: '2026-12-10T16:00:00.000Z',
+    });
+    expect(loggedBounds(null, null)).toEqual({ gte: null, lt: null });
+    expect(usesLoggedDate({ mode: 'backtest', byLogged: true })).toBe(true);
+    expect(usesLoggedDate({ mode: 'live', byLogged: true })).toBe(false);
   });
 
   it('can order by when the trade was logged instead', () => {
