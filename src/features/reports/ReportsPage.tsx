@@ -15,7 +15,7 @@ import {
 } from '../../domain/reports';
 import { summarize } from '../../domain/stats';
 import { formatDateTimePH, todayPH } from '../../domain/time';
-import { CHECKS, type CheckKey } from '../../domain/trade';
+import { CHECKS, round, type CheckKey } from '../../domain/trade';
 import { formatMoney, formatSigned } from '../../lib/format';
 import { Card } from '../../ui/Card';
 import { Checkbox, Input, Select } from '../../ui/fields';
@@ -152,6 +152,8 @@ export function ReportsPage() {
   );
 }
 
+type ObjectiveLine = ChartLine & { pct: number };
+
 function Report({
   trades,
   startBalance,
@@ -161,7 +163,7 @@ function Report({
   trades: ReportTrade[];
   startBalance: number | null;
   currency: string;
-  objectives: Pick<Account, 'profit_target' | 'max_daily_loss' | 'max_loss'> | null;
+  objectives: Pick<Account, 'profit_target_pct' | 'max_daily_loss_pct' | 'max_loss_pct'> | null;
 }) {
   const [showObjectives, setShowObjectives] = useState(true);
   const tags = useTags();
@@ -178,31 +180,35 @@ function Report({
   const s = summarize(trades);
   const h = headline(trades, start);
   const curve = equityCurve(trades, start);
-  const objectiveLines: ChartLine[] =
+  const pctOfStart = (pct: number) => round((start * pct) / 100, 2);
+  const objectiveLines: ObjectiveLine[] =
     startBalance == null || !objectives
       ? []
       : (
           [
-            objectives.profit_target != null && {
+            objectives.profit_target_pct != null && {
               key: 'target',
               label: 'Profit target',
+              pct: objectives.profit_target_pct,
               color: 'var(--color-profit)',
-              values: start + objectives.profit_target,
+              values: start + pctOfStart(objectives.profit_target_pct),
             },
-            objectives.max_daily_loss != null && {
+            objectives.max_daily_loss_pct != null && {
               key: 'daily',
               label: 'Max daily loss',
+              pct: objectives.max_daily_loss_pct,
               color: 'var(--color-warn)',
-              values: dailyLossFloors(curve, start, objectives.max_daily_loss),
+              values: dailyLossFloors(curve, start, pctOfStart(objectives.max_daily_loss_pct)),
             },
-            objectives.max_loss != null && {
+            objectives.max_loss_pct != null && {
               key: 'max',
               label: 'Max loss',
+              pct: objectives.max_loss_pct,
               color: 'var(--color-loss)',
-              values: start - objectives.max_loss,
+              values: start - pctOfStart(objectives.max_loss_pct),
             },
-          ] as (ChartLine | false)[]
-        ).filter((l): l is ChartLine => !!l);
+          ] as (ObjectiveLine | false)[]
+        ).filter((l): l is ObjectiveLine => !!l);
   const money = (n: number | null) => (n == null ? '-' : formatMoney(n, currency));
   const ofKind = (kind: string) => (t: ReportTrade) =>
     t.tagIds.filter((id) => kindOf.get(id) === kind);
@@ -331,10 +337,10 @@ function Report({
                         className="w-4 border-t-2 border-dashed"
                         style={{ borderColor: l.color }}
                       />
-                      {l.label}{' '}
+                      {l.label} {l.pct}%{' '}
                       {typeof l.values === 'number'
-                        ? money(l.values)
-                        : `(${money(objectives!.max_daily_loss)} a day)`}
+                        ? `(${money(l.values)})`
+                        : `(${money(pctOfStart(l.pct))} a day)`}
                     </span>
                   ))}
               </div>

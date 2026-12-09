@@ -17,9 +17,9 @@ export interface Account {
   platform: string;
   starting_balance: number | null;
   currency: string;
-  profit_target: number | null;
-  max_daily_loss: number | null;
-  max_loss: number | null;
+  profit_target_pct: number | null;
+  max_daily_loss_pct: number | null;
+  max_loss_pct: number | null;
   archived: boolean;
   created_at: string;
 }
@@ -106,9 +106,9 @@ export type AccountInput = Pick<
   | 'platform'
   | 'starting_balance'
   | 'currency'
-  | 'profit_target'
-  | 'max_daily_loss'
-  | 'max_loss'
+  | 'profit_target_pct'
+  | 'max_daily_loss_pct'
+  | 'max_loss_pct'
 >;
 
 /** One more POI a trade sits on; the first is the trade's poi_tf / poi_type. */
