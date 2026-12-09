@@ -1,10 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAccounts, useScopedAccounts } from '../../data/accounts';
 import { useScope } from '../../lib/scope';
 import { useReportTrades, type ReportFilters } from '../../data/reports';
 import { useTags } from '../../data/tags';
+import type { Account } from '../../data/types';
 import {
+  dailyLossFloors,
   equityCurve,
   groupStats,
   headline,
@@ -16,12 +18,12 @@ import { formatDateTimePH, todayPH } from '../../domain/time';
 import { CHECKS, type CheckKey } from '../../domain/trade';
 import { formatMoney, formatSigned } from '../../lib/format';
 import { Card } from '../../ui/Card';
-import { Input, Select } from '../../ui/fields';
+import { Checkbox, Input, Select } from '../../ui/fields';
 import { Segmented } from '../../ui/Segmented';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../ui/states';
 import { Metric } from '../tradeList/SummaryStrip';
 import { rTone } from '../trades/tradeStyle';
-import { EquityChart } from './EquityChart';
+import { EquityChart, type ChartLine } from './EquityChart';
 import { GroupTable } from './GroupTable';
 
 type Period = 'month' | '30d' | 'year' | 'all' | 'custom';
@@ -143,6 +145,7 @@ export function ReportsPage() {
           trades={trades.data}
           startBalance={account?.starting_balance ?? null}
           currency={account?.currency ?? 'USD'}
+          objectives={account}
         />
       )}
     </>
@@ -153,11 +156,14 @@ function Report({
   trades,
   startBalance,
   currency,
+  objectives,
 }: {
   trades: ReportTrade[];
   startBalance: number | null;
   currency: string;
+  objectives: Pick<Account, 'profit_target' | 'max_daily_loss' | 'max_loss'> | null;
 }) {
+  const [showObjectives, setShowObjectives] = useState(true);
   const tags = useTags();
   const labelOf = useMemo(() => {
     const m = new Map((tags.data ?? []).map((t) => [t.id, t] as const));
@@ -172,6 +178,31 @@ function Report({
   const s = summarize(trades);
   const h = headline(trades, start);
   const curve = equityCurve(trades, start);
+  const objectiveLines: ChartLine[] =
+    startBalance == null || !objectives
+      ? []
+      : (
+          [
+            objectives.profit_target != null && {
+              key: 'target',
+              label: 'Profit target',
+              color: 'var(--color-profit)',
+              values: start + objectives.profit_target,
+            },
+            objectives.max_daily_loss != null && {
+              key: 'daily',
+              label: 'Max daily loss',
+              color: 'var(--color-warn)',
+              values: dailyLossFloors(curve, start, objectives.max_daily_loss),
+            },
+            objectives.max_loss != null && {
+              key: 'max',
+              label: 'Max loss',
+              color: 'var(--color-loss)',
+              values: start - objectives.max_loss,
+            },
+          ] as (ChartLine | false)[]
+        ).filter((l): l is ChartLine => !!l);
   const money = (n: number | null) => (n == null ? '-' : formatMoney(n, currency));
   const ofKind = (kind: string) => (t: ReportTrade) =>
     t.tagIds.filter((id) => kindOf.get(id) === kind);
@@ -285,10 +316,34 @@ function Report({
           <p className="text-muted">No closed trades yet.</p>
         ) : (
           <>
+            {objectiveLines.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <Checkbox
+                  label="Trading Objective Lines"
+                  checked={showObjectives}
+                  onChange={(e) => setShowObjectives(e.target.checked)}
+                />
+                {showObjectives &&
+                  objectiveLines.map((l) => (
+                    <span key={l.key} className="flex items-center gap-1.5 text-xs text-muted">
+                      <span
+                        aria-hidden
+                        className="w-4 border-t-2 border-dashed"
+                        style={{ borderColor: l.color }}
+                      />
+                      {l.label}{' '}
+                      {typeof l.values === 'number'
+                        ? money(l.values)
+                        : `(${money(objectives!.max_daily_loss)} a day)`}
+                    </span>
+                  ))}
+              </div>
+            )}
             <EquityChart
               points={curve}
               start={start}
               label={startBalance != null ? 'Balance' : 'Cumulative P&L'}
+              lines={showObjectives ? objectiveLines : []}
             />
             <details className="text-sm">
               <summary className="cursor-pointer text-xs text-muted">Show as table</summary>

@@ -13,7 +13,9 @@ export function useAccounts() {
       unwrap(
         await supabase
           .from('accounts')
-          .select('id, name, type, platform, starting_balance, currency, archived, created_at')
+          .select(
+            'id, name, type, platform, starting_balance, currency, profit_target, max_daily_loss, max_loss, archived, created_at',
+          )
           .order('archived')
           .order('created_at', { ascending: true }),
       ) as Account[],

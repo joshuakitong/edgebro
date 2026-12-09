@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dailyLossFloors,
   equityCurve,
   groupStats,
   headline,
@@ -94,5 +95,32 @@ describe('reports', () => {
     ]);
     const byMissed = groupStats(trades, missedCheckKeys);
     expect(byMissed.map((r) => [r.key, r.trades])).toEqual([['check_poi', 1]]);
+  });
+});
+
+describe('dailyLossFloors', () => {
+  const pt = (index: number, at: string, balance: number) => ({
+    index,
+    tradeId: String(index),
+    at,
+    pnl: 0,
+    balance,
+  });
+
+  it("takes each day's opening balance less the max daily loss", () => {
+    const points = [
+      pt(1, '2026-11-12T14:00:00Z', 100500),
+      pt(2, '2026-11-12T16:00:00Z', 99800),
+      pt(3, '2026-11-13T14:00:00Z', 101000),
+    ];
+    expect(dailyLossFloors(points, 100000, 5000)).toEqual([95000, 95000, 95000, 94800]);
+  });
+
+  it('starts a new day at midnight Prague time, not UTC', () => {
+    const points = [
+      pt(1, '2026-11-12T22:30:00Z', 101000), // 23:30 Prague, 12 Nov
+      pt(2, '2026-11-12T23:30:00Z', 102000), // 00:30 Prague, 13 Nov
+    ];
+    expect(dailyLossFloors(points, 100000, 5000)).toEqual([95000, 95000, 96000]);
   });
 });

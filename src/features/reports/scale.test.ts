@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compact, niceTicks } from './scale';
+import { compact, niceTicks, panRange, zoomRange } from './scale';
 
 describe('niceTicks', () => {
   it('covers the range with round steps', () => {
@@ -16,5 +16,24 @@ describe('niceTicks', () => {
 
   it('writes compact labels only from 10K', () => {
     expect([compact(9500), compact(101500), compact(-2000)]).toEqual(['9,500', '101.5K', '-2,000']);
+  });
+});
+
+describe('zoomRange / panRange', () => {
+  it('zooms in around the anchor and back out to the full range', () => {
+    const r = zoomRange({ lo: 0, hi: 100 }, 101, 0.5, 100);
+    expect(r).toEqual({ lo: 50, hi: 100 });
+    expect(zoomRange(r, 101, 4, 75)).toEqual({ lo: 0, hi: 100 });
+  });
+
+  it('stops at four gaps, or the whole curve when it is shorter', () => {
+    expect(zoomRange({ lo: 10, hi: 16 }, 101, 0.1, 13)).toEqual({ lo: 11, hi: 15 });
+    expect(zoomRange({ lo: 0, hi: 2 }, 3, 0.5, 1)).toEqual({ lo: 0, hi: 2 });
+  });
+
+  it('pans without leaving the curve', () => {
+    expect(panRange({ lo: 10, hi: 20 }, 101, 5)).toEqual({ lo: 15, hi: 25 });
+    expect(panRange({ lo: 10, hi: 20 }, 101, -50)).toEqual({ lo: 0, hi: 10 });
+    expect(panRange({ lo: 80, hi: 100 }, 101, 50)).toEqual({ lo: 80, hi: 100 });
   });
 });
