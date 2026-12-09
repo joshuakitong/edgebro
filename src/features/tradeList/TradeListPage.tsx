@@ -27,6 +27,7 @@ import {
   filtersToParams,
   parseFilters,
   sortTrades,
+  usesLoggedDate,
   toggle,
   type ResultFilter,
   type TradeFilters,
@@ -56,7 +57,7 @@ export function TradeListPage() {
     setParams(filtersToParams({ ...next, mode: 'live', account: null }), { replace: true });
   }
 
-  const byLogged = filters.mode === 'backtest' && filters.byLogged;
+  const byLogged = usesLoggedDate(filters);
   const sorted = useMemo(
     () => sortTrades(trades.data ?? [], filters.sort, byLogged),
     [trades.data, filters.sort, byLogged],
@@ -134,7 +135,7 @@ function FilterBar({
   const accounts = useAccounts();
   const tags = useTags();
   const killzones = tagsOfKind(tags.data, 'killzone');
-  const logged = filters.mode === 'backtest' && filters.byLogged;
+  const logged = usesLoggedDate(filters);
 
   return (
     <Card className="flex flex-col gap-4">
@@ -193,7 +194,7 @@ function FilterBar({
       </div>
       {filters.mode === 'backtest' && (
         <Checkbox
-          label="Sort by date logged"
+          label="Sort and filter by date logged"
           checked={filters.byLogged}
           onChange={(e) => update({ byLogged: e.target.checked })}
         />
