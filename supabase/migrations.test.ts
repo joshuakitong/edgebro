@@ -816,7 +816,7 @@ describe('trend flip', () => {
 
 describe('account objectives', () => {
   it('keeps optional positive profit target, max daily loss and max loss', async () => {
-    const db = await freshDb();
+    const db = await freshDb({ before: '20261216100000_account_objectives_pct.sql' });
     const rows = await asUser(db, OWNER, async (tx) => {
       await tx.query(
         "insert into public.accounts (name, type, starting_balance) values ('F', 'ftmo_phase1', 100000)",
@@ -838,6 +838,35 @@ describe('account objectives', () => {
     ]);
     await expect(
       asUser(db, OWNER, (tx) => tx.query('update public.accounts set max_loss = -5')),
+    ).rejects.toThrow();
+    await db.close();
+  }, 60_000);
+});
+
+describe('account objectives as percentages', () => {
+  it('converts amounts to % of the starting balance and keeps 0–100', async () => {
+    const MIGRATION = '20261216100000_account_objectives_pct.sql';
+    const db = await freshDb({ before: MIGRATION });
+    await asUser(db, OWNER, async (tx) => {
+      await tx.query(
+        "insert into public.accounts (name, type, starting_balance, profit_target, max_daily_loss, max_loss) values ('A', 'ftmo_phase1', 100000, 10000, 5000, 10)",
+      );
+      await tx.query(
+        "insert into public.accounts (name, type, profit_target) values ('B', 'personal', 2500)",
+      );
+    });
+    await applyMigration(db, MIGRATION);
+    const rows = await asUser(db, OWNER, (tx) =>
+      tx.query(
+        'select name, profit_target_pct, max_daily_loss_pct, max_loss_pct from public.accounts order by name',
+      ),
+    );
+    expect(rows.rows).toEqual([
+      { name: 'A', profit_target_pct: '10.00', max_daily_loss_pct: '5.00', max_loss_pct: '10.00' },
+      { name: 'B', profit_target_pct: null, max_daily_loss_pct: null, max_loss_pct: null },
+    ]);
+    await expect(
+      asUser(db, OWNER, (tx) => tx.query('update public.accounts set max_loss_pct = 150')),
     ).rejects.toThrow();
     await db.close();
   }, 60_000);
