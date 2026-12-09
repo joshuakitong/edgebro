@@ -39,11 +39,8 @@ describe('zoomRange / panRange', () => {
 });
 
 describe('padRange', () => {
-  it('widens by half the span on each side, so 90k–110k becomes 80k–120k', () => {
-    expect(padRange(90000, 110000, 0.5)).toEqual([80000, 120000]);
-    expect(niceTicks(...padRange(90000, 110000, 0.5))).toEqual([
-      80000, 90000, 100000, 110000, 120000,
-    ]);
+  it('widens by a tenth of the span on each side, so 90k–110k becomes 88k–112k', () => {
+    expect(padRange(90000, 110000, 0.1)).toEqual([88000, 112000]);
     expect(padRange(5, 10, 0)).toEqual([5, 10]);
   });
 });

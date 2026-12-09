@@ -22,7 +22,6 @@ vi.mock('./auth/AuthProvider', () => ({
 
 vi.mock('./data/tradingDays', () => ({
   useTradingDays: () => ({ data: [], isPending: false, isError: false }),
-  useLatestEntryAccountId: () => ({ data: null }),
   useOpenDay: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
 }));
 

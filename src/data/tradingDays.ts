@@ -28,22 +28,6 @@ export function useTradingDay(id: string | undefined) {
   });
 }
 
-export function useLatestEntryAccountId() {
-  return useQuery({
-    queryKey: ['trading_days', 'latest-account'],
-    queryFn: async () => {
-      const rows = unwrap(
-        await supabase
-          .from('trading_days')
-          .select('account_id')
-          .order('created_at', { ascending: false })
-          .limit(1),
-      ) as { account_id: string }[];
-      return rows[0]?.account_id ?? null;
-    },
-  });
-}
-
 /** Date of the newest trading day in a mode (and account), for jumping the calendar to it. */
 export function useLatestDayDate(isBacktest: boolean, accountId: string | null, enabled = true) {
   return useQuery({
