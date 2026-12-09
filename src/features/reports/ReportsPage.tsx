@@ -165,7 +165,7 @@ function Report({
   currency: string;
   objectives: Pick<Account, 'profit_target_pct' | 'max_daily_loss_pct' | 'max_loss_pct'> | null;
 }) {
-  const [showObjectives, setShowObjectives] = useState(true);
+  const [showObjectives, setShowObjectives] = useState(false);
   const tags = useTags();
   const labelOf = useMemo(() => {
     const m = new Map((tags.data ?? []).map((t) => [t.id, t] as const));
