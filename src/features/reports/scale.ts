@@ -59,3 +59,9 @@ function clampRange(r: ViewRange, n: number): ViewRange {
   const lo = Math.min(Math.max(0, r.lo), max - span);
   return { lo, hi: lo + span };
 }
+
+/** Widens [min, max] by `ratio` of its span on each side. */
+export function padRange(min: number, max: number, ratio: number): [number, number] {
+  const pad = (max - min) * ratio;
+  return [min - pad, max + pad];
+}

@@ -3,7 +3,7 @@ import type { EquityPoint } from '../../domain/reports';
 import { formatDateTimePH } from '../../domain/time';
 import { formatMoney } from '../../lib/format';
 import { Button } from '../../ui/Button';
-import { compact, niceTicks, panRange, zoomRange, type ViewRange } from './scale';
+import { compact, niceTicks, padRange, panRange, zoomRange, type ViewRange } from './scale';
 
 const HEIGHT = 240;
 const PAD = { top: 12, right: 16, bottom: 28, left: 56 };
@@ -89,7 +89,9 @@ export function EquityChart({
     ...visible.map((p) => p.balance),
     ...lines.flatMap((l) => visible.map((_, j) => at(l.values, view.lo + j))),
   ];
-  const ticks = niceTicks(Math.min(...values), Math.max(...values));
+  // With objective lines on, leave headroom so they don't sit on the chart's edges.
+  const [lo, hi] = padRange(Math.min(...values), Math.max(...values), lines.length ? 0.5 : 0);
+  const ticks = niceTicks(lo, hi);
   const yMin = ticks[0];
   const yMax = ticks[ticks.length - 1];
   const x = (i: number) => PAD.left + (span > 0 ? ((i - view.lo) / span) * plotW : plotW / 2);

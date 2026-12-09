@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compact, niceTicks, panRange, zoomRange } from './scale';
+import { compact, niceTicks, padRange, panRange, zoomRange } from './scale';
 
 describe('niceTicks', () => {
   it('covers the range with round steps', () => {
@@ -35,5 +35,15 @@ describe('zoomRange / panRange', () => {
     expect(panRange({ lo: 10, hi: 20 }, 101, 5)).toEqual({ lo: 15, hi: 25 });
     expect(panRange({ lo: 10, hi: 20 }, 101, -50)).toEqual({ lo: 0, hi: 10 });
     expect(panRange({ lo: 80, hi: 100 }, 101, 50)).toEqual({ lo: 80, hi: 100 });
+  });
+});
+
+describe('padRange', () => {
+  it('widens by half the span on each side, so 90k–110k becomes 80k–120k', () => {
+    expect(padRange(90000, 110000, 0.5)).toEqual([80000, 120000]);
+    expect(niceTicks(...padRange(90000, 110000, 0.5))).toEqual([
+      80000, 90000, 100000, 110000, 120000,
+    ]);
+    expect(padRange(5, 10, 0)).toEqual([5, 10]);
   });
 });
