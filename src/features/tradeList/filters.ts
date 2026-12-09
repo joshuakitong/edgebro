@@ -12,6 +12,8 @@ export interface TradeFilters {
   to: string | null;
   imported: boolean;
   sort: 'desc' | 'asc';
+  /** Backtest only: order by when the trade was logged instead of the trade's own time. */
+  byLogged: boolean;
 }
 
 export const EMPTY_FILTERS: TradeFilters = {
@@ -24,6 +26,7 @@ export const EMPTY_FILTERS: TradeFilters = {
   to: null,
   imported: false,
   sort: 'desc',
+  byLogged: false,
 };
 
 const RESULT_VALUES: ResultFilter[] = [
@@ -57,6 +60,7 @@ export function parseFilters(params: URLSearchParams): TradeFilters {
     to: date('to'),
     imported: params.get('imported') === '1',
     sort: params.get('sort') === 'asc' ? 'asc' : 'desc',
+    byLogged: params.get('order') === 'logged',
   };
 }
 
@@ -71,6 +75,7 @@ export function filtersToParams(f: TradeFilters): Record<string, string> {
   if (f.to) out.to = f.to;
   if (f.imported) out.imported = '1';
   if (f.sort === 'asc') out.sort = 'asc';
+  if (f.byLogged) out.order = 'logged';
   return out;
 }
 
@@ -89,10 +94,12 @@ export function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
+/** Orders by the trade's own date and time, or with `byLogged` by when it was journaled. */
 export function sortTrades<
   T extends { opened_at: string | null; created_at: string; trading_day: { date: string } },
->(trades: T[], dir: 'asc' | 'desc'): T[] {
-  const key = (t: T) => `${t.trading_day.date} ${t.opened_at ?? t.created_at}`;
+>(trades: T[], dir: 'asc' | 'desc', byLogged = false): T[] {
+  const key = (t: T) =>
+    byLogged ? t.created_at : `${t.trading_day.date} ${t.opened_at ?? t.created_at}`;
   const sorted = [...trades].sort((a, b) => key(a).localeCompare(key(b)));
   return dir === 'asc' ? sorted : sorted.reverse();
 }

@@ -5,12 +5,18 @@ import { tagsOfKind, useTags } from '../../data/tags';
 import { useTradeList } from '../../data/trades';
 import type { TradeListItem } from '../../data/types';
 import { summarize } from '../../domain/stats';
-import { formatDay, formatTimePair, groupByMonth } from '../../domain/time';
+import {
+  dateIn,
+  formatDateTimePH,
+  formatDay,
+  formatTimePair,
+  groupByMonth,
+} from '../../domain/time';
 import { RESULTS, type Grade } from '../../domain/trade';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Chip } from '../../ui/Chip';
-import { Input, Select } from '../../ui/fields';
+import { Checkbox, Input, Select } from '../../ui/fields';
 import { Segmented } from '../../ui/Segmented';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../ui/states';
 import { TradeRow } from '../trades/TradeRow';
@@ -50,9 +56,10 @@ export function TradeListPage() {
     setParams(filtersToParams({ ...next, mode: 'live', account: null }), { replace: true });
   }
 
+  const byLogged = filters.mode === 'backtest' && filters.byLogged;
   const sorted = useMemo(
-    () => sortTrades(trades.data ?? [], filters.sort),
-    [trades.data, filters.sort],
+    () => sortTrades(trades.data ?? [], filters.sort, byLogged),
+    [trades.data, filters.sort, byLogged],
   );
   const summary = useMemo(() => summarize(sorted), [sorted]);
 
@@ -108,7 +115,7 @@ export function TradeListPage() {
       ) : (
         <div className="flex flex-col gap-6">
           <SummaryStrip s={summary} />
-          <TradeGroups trades={sorted} />
+          <TradeGroups trades={sorted} byLogged={byLogged} />
         </div>
       )}
     </>
@@ -127,6 +134,7 @@ function FilterBar({
   const accounts = useAccounts();
   const tags = useTags();
   const killzones = tagsOfKind(tags.data, 'killzone');
+  const logged = filters.mode === 'backtest' && filters.byLogged;
 
   return (
     <Card className="flex flex-col gap-4">
@@ -179,10 +187,24 @@ function FilterBar({
           value={filters.sort}
           onChange={(e) => update({ sort: e.target.value as 'asc' | 'desc' })}
         >
-          <option value="desc">Newest first</option>
-          <option value="asc">Oldest first</option>
+          <option value="desc">{logged ? 'Last logged first' : 'Newest first'}</option>
+          <option value="asc">{logged ? 'First logged first' : 'Oldest first'}</option>
         </Select>
       </div>
+      {filters.mode === 'backtest' && (
+        <div className="flex flex-col gap-0.5">
+          <Checkbox
+            label="Sort by date logged"
+            checked={filters.byLogged}
+            onChange={(e) => update({ byLogged: e.target.checked })}
+          />
+          <p className="text-xs text-muted">
+            {filters.byLogged
+              ? 'Ordered by when you journaled each backtest trade.'
+              : "Ordered by each trade's own date and entry time. Tick to order by when you journaled them."}
+          </p>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-muted">Result</span>
         <Chip
@@ -237,8 +259,14 @@ function FilterBar({
   );
 }
 
-function TradeGroups({ trades }: { trades: TradeListItem[] }) {
-  const groups = groupByMonth(trades.map((t) => ({ ...t, date: t.trading_day.date })));
+function TradeGroups({ trades, byLogged }: { trades: TradeListItem[]; byLogged: boolean }) {
+  // Grouped by the month the list is ordered by: logged month or trade month.
+  const groups = groupByMonth(
+    trades.map((t) => ({
+      ...t,
+      date: byLogged ? dateIn(new Date(t.created_at)) : t.trading_day.date,
+    })),
+  );
   return (
     <div className="flex flex-col gap-6">
       {groups.map(([month, rows]) => (
@@ -249,7 +277,7 @@ function TradeGroups({ trades }: { trades: TradeListItem[] }) {
               <TradeRow
                 key={t.id}
                 trade={t}
-                extra={`${formatDay(t.trading_day.date)} · ${t.opened_at ? formatTimePair(t.opened_at) : 'no time'} · ${t.trading_day.account?.name ?? ''}`}
+                extra={`${byLogged ? `Logged ${formatDateTimePH(t.created_at)} · Trade ` : ''}${formatDay(t.trading_day.date)} · ${t.opened_at ? formatTimePair(t.opened_at) : 'no time'} · ${t.trading_day.account?.name ?? ''}`}
               />
             ))}
           </Card>
