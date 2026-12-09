@@ -21,6 +21,7 @@ describe('trade filters', () => {
       to: '2026-11-30',
       imported: true,
       sort: 'asc' as const,
+      byLogged: true,
     };
     expect(parseFilters(new URLSearchParams(filtersToParams(f)))).toEqual(f);
   });
@@ -58,5 +59,26 @@ describe('trade filters', () => {
     ];
     expect(sortTrades(rows, 'desc').map((r) => r.id)).toEqual(['c', 'b', 'a']);
     expect(sortTrades(rows, 'asc').map((r) => r.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('can order by when the trade was logged instead', () => {
+    const row = (id: string, date: string, created_at: string) => ({
+      id,
+      opened_at: `${date}T14:00:00Z`,
+      created_at,
+      trading_day: { date },
+    });
+    const rows = [
+      row('old-trade-logged-last', '2024-03-01', '2026-12-10T09:00:00Z'),
+      row('new-trade-logged-first', '2025-06-01', '2026-12-09T09:00:00Z'),
+    ];
+    expect(sortTrades(rows, 'desc', true).map((r) => r.id)).toEqual([
+      'old-trade-logged-last',
+      'new-trade-logged-first',
+    ]);
+    expect(sortTrades(rows, 'desc').map((r) => r.id)).toEqual([
+      'new-trade-logged-first',
+      'old-trade-logged-last',
+    ]);
   });
 });
