@@ -90,10 +90,13 @@ export function EquityChart({
     ...lines.flatMap((l) => visible.map((_, j) => at(l.values, view.lo + j))),
   ];
   // With objective lines on, leave headroom so they don't sit on the chart's edges.
-  const [lo, hi] = padRange(Math.min(...values), Math.max(...values), lines.length ? 0.5 : 0);
-  const ticks = niceTicks(lo, hi);
-  const yMin = ticks[0];
-  const yMax = ticks[ticks.length - 1];
+  // The range is exactly the padded one (ticks inside it), not rounded out to the next tick.
+  const padded = lines.length > 0;
+  const [lo, hi] = padRange(Math.min(...values), Math.max(...values), padded ? 0.1 : 0);
+  const nice = niceTicks(lo, hi);
+  const ticks = padded ? nice.filter((t) => t >= lo && t <= hi) : nice;
+  const yMin = padded ? lo : nice[0];
+  const yMax = padded ? hi : nice[nice.length - 1];
   const x = (i: number) => PAD.left + (span > 0 ? ((i - view.lo) / span) * plotW : plotW / 2);
   const y = (v: number) => PAD.top + (1 - (v - yMin) / (yMax - yMin || 1)) * plotH;
 

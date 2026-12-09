@@ -1,25 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { pickDefaultAccountId } from './defaultAccount';
 
-const a = { id: 'a', archived: false };
-const b = { id: 'b', archived: false };
-const archived = { id: 'z', archived: true };
+const live1 = { id: 'l1', archived: false, type: 'ftmo_phase1' as const };
+const live2 = { id: 'l2', archived: false, type: 'personal' as const };
+const bt = { id: 'b1', archived: false, type: 'backtest' as const };
+const archived = { id: 'x', archived: true, type: 'personal' as const };
 
 describe('pickDefaultAccountId', () => {
-  it('uses the most recent entry account when it is active', () => {
-    expect(pickDefaultAccountId([a, b], 'b')).toBe('b');
+  it('keeps the account the filter is set to', () => {
+    expect(pickDefaultAccountId([live1, live2, bt], 'live', 'l2')).toBe('l2');
   });
 
-  it('falls back to the first active account when there is no recent entry', () => {
-    expect(pickDefaultAccountId([a, b], null)).toBe('a');
+  it('takes the first account of the mode with "All accounts"', () => {
+    expect(pickDefaultAccountId([live1, live2, bt], 'live', null)).toBe('l1');
+    expect(pickDefaultAccountId([live1, live2, bt], 'backtest', null)).toBe('b1');
   });
 
-  it('skips a most-recent account that has since been archived', () => {
-    expect(pickDefaultAccountId([archived, b], 'z')).toBe('b');
+  it('ignores a filter account that is archived or gone', () => {
+    expect(pickDefaultAccountId([archived, live2], 'live', 'x')).toBe('l2');
+    expect(pickDefaultAccountId([live1], 'live', 'gone')).toBe('l1');
   });
 
-  it('returns null when there are no active accounts', () => {
-    expect(pickDefaultAccountId([archived], null)).toBeNull();
-    expect(pickDefaultAccountId([], null)).toBeNull();
+  it('falls back to any account, or none', () => {
+    expect(pickDefaultAccountId([live1], 'backtest', null)).toBe('l1');
+    expect(pickDefaultAccountId([archived], 'live', null)).toBeNull();
   });
 });

@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { accountsForMode, useAccounts } from '../../data/accounts';
+import { useAccounts } from '../../data/accounts';
 import { pickDefaultAccountId } from '../../data/defaultAccount';
-import { useLatestEntryAccountId, useOpenDay } from '../../data/tradingDays';
+import { useOpenDay } from '../../data/tradingDays';
+import { useScope } from '../../lib/scope';
 import { todayPH } from '../../domain/time';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -32,20 +33,18 @@ function NewEntryForm({
   defaultBacktest: boolean;
 }) {
   const accounts = useAccounts();
-  const latest = useLatestEntryAccountId();
+  const [scope] = useScope();
   const openDay = useOpenDay();
   const navigate = useNavigate();
   const [accountId, setAccountId] = useState<string | null>(null);
   const [date, setDate] = useState(todayPH());
 
   const unarchived = (accounts.data ?? []).filter((a) => !a.archived);
-  // Start on an account of the mode the journal is showing; the user can pick any account.
-  const preferred = accountsForMode(unarchived, defaultBacktest ? 'backtest' : 'live');
-  const fallback = pickDefaultAccountId(accounts.data ?? [], latest.data ?? null);
-  const pick = (id: string | null, list = unarchived) =>
-    id && list.some((a) => a.id === id) ? id : null;
+  // Start on the account filter's account (first of the mode with "All accounts"); the user can
+  // pick any account.
   const chosen =
-    pick(accountId) ?? pick(fallback, preferred) ?? preferred[0]?.id ?? unarchived[0]?.id ?? null;
+    (accountId && unarchived.some((a) => a.id === accountId) ? accountId : null) ??
+    pickDefaultAccountId(unarchived, defaultBacktest ? 'backtest' : 'live', scope.account);
   // Backtest entries go on backtest accounts and live entries on the rest: never chosen by hand.
   const backtest = unarchived.find((a) => a.id === chosen)?.type === 'backtest';
 
