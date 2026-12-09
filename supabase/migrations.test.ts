@@ -813,3 +813,32 @@ describe('trend flip', () => {
     await db.close();
   }, 60_000);
 });
+
+describe('account objectives', () => {
+  it('keeps optional positive profit target, max daily loss and max loss', async () => {
+    const db = await freshDb();
+    const rows = await asUser(db, OWNER, async (tx) => {
+      await tx.query(
+        "insert into public.accounts (name, type, starting_balance) values ('F', 'ftmo_phase1', 100000)",
+      );
+      const before = await tx.query(
+        'select profit_target, max_daily_loss, max_loss from public.accounts',
+      );
+      await tx.query(
+        'update public.accounts set profit_target = 10000, max_daily_loss = 5000, max_loss = 10000',
+      );
+      const after = await tx.query(
+        'select profit_target, max_daily_loss, max_loss from public.accounts',
+      );
+      return [before.rows[0], after.rows[0]];
+    });
+    expect(rows).toEqual([
+      { profit_target: null, max_daily_loss: null, max_loss: null },
+      { profit_target: '10000.00', max_daily_loss: '5000.00', max_loss: '10000.00' },
+    ]);
+    await expect(
+      asUser(db, OWNER, (tx) => tx.query('update public.accounts set max_loss = -5')),
+    ).rejects.toThrow();
+    await db.close();
+  }, 60_000);
+});

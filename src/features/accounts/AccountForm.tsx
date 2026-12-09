@@ -5,6 +5,14 @@ import { parseNumber } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Field, Input, Select } from '../../ui/fields';
 
+const OBJECTIVES = [
+  { key: 'profit_target', label: 'Profit target' },
+  { key: 'max_daily_loss', label: 'Max daily loss' },
+  { key: 'max_loss', label: 'Max loss' },
+] as const;
+
+type ObjectiveKey = (typeof OBJECTIVES)[number]['key'];
+
 export function AccountForm({ account, onDone }: { account?: Account; onDone: () => void }) {
   const save = useSaveAccount();
   const [name, setName] = useState(account?.name ?? '');
@@ -12,7 +20,18 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
   const [platform, setPlatform] = useState(account?.platform ?? 'MT5');
   const [balance, setBalance] = useState(account?.starting_balance?.toString() ?? '');
   const [currency, setCurrency] = useState(account?.currency ?? 'USD');
+  const [objectives, setObjectives] = useState<Record<ObjectiveKey, string>>({
+    profit_target: account?.profit_target?.toString() ?? '',
+    max_daily_loss: account?.max_daily_loss?.toString() ?? '',
+    max_loss: account?.max_loss?.toString() ?? '',
+  });
   const [nameError, setNameError] = useState<string | null>(null);
+  const objectiveError = (key: ObjectiveKey) => {
+    const text = objectives[key].trim();
+    if (!text) return null;
+    const n = parseNumber(text);
+    return n == null || n <= 0 ? 'Enter an amount above 0.' : null;
+  };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -20,6 +39,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
       setNameError('Give the account a name.');
       return;
     }
+    if (OBJECTIVES.some((o) => objectiveError(o.key))) return;
     await save.mutateAsync({
       id: account?.id,
       input: {
@@ -28,6 +48,9 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         platform: platform.trim() || 'MT5',
         starting_balance: parseNumber(balance),
         currency: currency.trim().toUpperCase() || 'USD',
+        profit_target: parseNumber(objectives.profit_target),
+        max_daily_loss: parseNumber(objectives.max_daily_loss),
+        max_loss: parseNumber(objectives.max_loss),
       },
     });
     onDone();
@@ -86,6 +109,30 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
             />
           )}
         </Field>
+      </div>
+      <div className="flex flex-col gap-3">
+        <div>
+          <h3 className="text-sm font-semibold">Trading objectives</h3>
+          <p className="text-xs text-muted">
+            Amounts in the account currency, e.g. 10000 / 5000 / 10000 on an FTMO 100k. Shown as
+            lines on the Reports chart.
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-4">
+          {OBJECTIVES.map((o) => (
+            <Field key={o.key} label={o.label} error={objectiveError(o.key)}>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={objectives[o.key]}
+                  inputMode="decimal"
+                  className="num"
+                  onChange={(e) => setObjectives((v) => ({ ...v, [o.key]: e.target.value }))}
+                />
+              )}
+            </Field>
+          ))}
+        </div>
       </div>
       {save.error && <p className="text-sm text-loss">{save.error.message}</p>}
       <div className="flex justify-end gap-2">

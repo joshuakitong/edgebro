@@ -24,3 +24,38 @@ export function compact(n: number): string {
     );
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n);
 }
+
+/** A visible slice of the curve: first and last point index, inclusive. */
+export interface ViewRange {
+  lo: number;
+  hi: number;
+}
+
+/** The fewest gaps between points the chart zooms in to. */
+const MIN_SPAN = 4;
+
+/**
+ * Zooms the range by `factor` (below 1 zooms in) around `anchor`, a point index that stays put
+ * on screen. `n` is the number of points; the range never leaves 0..n-1.
+ */
+export function zoomRange(r: ViewRange, n: number, factor: number, anchor: number): ViewRange {
+  const max = Math.max(0, n - 1);
+  const span = r.hi - r.lo;
+  const next = Math.min(max, Math.max(Math.min(MIN_SPAN, max), Math.round(span * factor)));
+  if (next === span) return r;
+  const ratio = span ? (anchor - r.lo) / span : 0.5;
+  const lo = Math.round(anchor - ratio * next);
+  return clampRange({ lo, hi: lo + next }, n);
+}
+
+/** Moves the range by `delta` points, keeping its width. */
+export function panRange(r: ViewRange, n: number, delta: number): ViewRange {
+  return clampRange({ lo: r.lo + delta, hi: r.hi + delta }, n);
+}
+
+function clampRange(r: ViewRange, n: number): ViewRange {
+  const max = Math.max(0, n - 1);
+  const span = Math.min(max, r.hi - r.lo);
+  const lo = Math.min(Math.max(0, r.lo), max - span);
+  return { lo, hi: lo + span };
+}
