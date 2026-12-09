@@ -1,5 +1,6 @@
 import { netOf, summarize, type StatTrade } from './stats.js';
 import { CHECKS, isFilled, riskReward, round, type CheckKey } from './trade.js';
+import { dateIn } from './time.js';
 
 export interface ReportTrade extends StatTrade {
   id: string;
@@ -146,3 +147,31 @@ export function groupStats(
 
 export const missedCheckKeys = (t: ReportTrade): string[] =>
   (Object.keys(CHECKS) as CheckKey[]).filter((k) => !t.checks[k]);
+
+/** FTMO resets the daily loss limit at midnight Prague time. */
+const DAILY_RESET_TZ = 'Europe/Prague';
+
+/**
+ * The daily loss floor at each point of the curve (index 0 is the start): the balance the day
+ * began with, less the max daily loss. A new day starts at midnight Prague time.
+ */
+export function dailyLossFloors(
+  points: EquityPoint[],
+  start: number,
+  maxDailyLoss: number,
+): number[] {
+  const floors = [round(start - maxDailyLoss, 2)];
+  let day = '';
+  let dayStart = start;
+  let prev = start;
+  for (const p of points) {
+    const d = dateIn(new Date(p.at), DAILY_RESET_TZ);
+    if (d !== day) {
+      day = d;
+      dayStart = prev;
+    }
+    floors.push(round(dayStart - maxDailyLoss, 2));
+    prev = p.balance;
+  }
+  return floors;
+}
