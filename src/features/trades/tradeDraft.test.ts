@@ -12,6 +12,7 @@ import {
   sizeLevels,
   anchorToSl,
   lotForRiskPercent,
+  riskPercentForDollars,
   targetRrFromLevels,
   tpForTargetRr,
   switchUnit,
@@ -450,5 +451,19 @@ describe('extra POIs', () => {
       { tf: '5m', type: 'OB' },
       { tf: null, type: 'BSLQ' },
     ]);
+  });
+});
+
+describe('riskPercentForDollars', () => {
+  it('turns a dollar risk into a % of the balance', () => {
+    expect(riskPercentForDollars('1000', 100000)).toBe('1');
+    expect(riskPercentForDollars('1,234', 100000)).toBe('1.234');
+    expect(riskPercentForDollars('500', 50000)).toBe('1');
+  });
+
+  it('is empty without a balance or a positive amount', () => {
+    expect(riskPercentForDollars('1000', null)).toBe('');
+    expect(riskPercentForDollars('', 100000)).toBe('');
+    expect(riskPercentForDollars('0', 100000)).toBe('');
   });
 });
