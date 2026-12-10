@@ -211,6 +211,21 @@ export function rFromResult(result: Result, rr: number | null): number | null {
 }
 
 /** SL distance in price dollars that risks `riskPercent` of `balance` at `lots`. */
+/**
+ * The lot that risks `riskPercent` of the balance with an SL `slDist` dollars from entry, to the
+ * nearest 0.01 lot (at least 0.01). Null when anything is missing.
+ */
+export function lotForRisk(
+  balance: number,
+  riskPercent: number,
+  slDist: number,
+  symbol = DEFAULT_SYMBOL,
+): number | null {
+  if (!(balance > 0) || !(riskPercent > 0) || !(slDist > 0)) return null;
+  const exact = (balance * riskPercent) / 100 / (slDist * specFor(symbol).contractSize);
+  return Math.max(0.01, round(exact, 2));
+}
+
 export function slDistanceForRisk(
   balance: number,
   riskPercent: number,

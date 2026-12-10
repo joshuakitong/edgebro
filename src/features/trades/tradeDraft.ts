@@ -14,6 +14,7 @@ import {
   riskAmount,
   riskReward,
   isFilled,
+  lotForRisk,
   rMultiple,
   slDistanceForRisk,
   slFromDistance,
@@ -44,6 +45,8 @@ export interface TradeDraft {
   chosenDirection: Direction | null;
   lot: string;
   riskPercent: string;
+  /** The RR the TP is placed at; editing it moves the TP. Not stored: the levels hold it. */
+  targetRr: string;
   entry: string;
   sl: Level;
   tp: Level;
@@ -103,6 +106,7 @@ export function newDraft(
     chosenDirection: null,
     lot: '',
     riskPercent: String(DEFAULT_RISK_PERCENT),
+    targetRr: String(TARGET_RR),
     entry: '',
     sl: emptyLevel(unit),
     tp: emptyLevel(unit),
@@ -160,6 +164,7 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     chosenDirection: t.direction,
     lot: str(t.lot_size),
     riskPercent: str(t.risk_percent),
+    targetRr: String(riskReward(t.entry, t.sl, t.tp) ?? TARGET_RR),
     entry: str(t.entry),
     sl: { price: str(t.sl), dist: '', unit, source: 'price' },
     tp: { price: str(t.tp), dist: '', unit, source: 'price' },
@@ -262,9 +267,61 @@ function distLevel(dollars: number, unit: DistUnit, symbol: string): Level {
   };
 }
 
+/** The RR the TP is placed at: the typed target, or 2 when it's blank or not a number. */
+export function targetRrOf(d: Pick<TradeDraft, 'targetRr'>): number {
+  const rr = parseNumber(d.targetRr);
+  return rr != null && rr > 0 ? rr : TARGET_RR;
+}
+
+/** A level's distance from entry in dollars: the distance typed, or from its price and entry. */
+function levelDollars(d: TradeDraft, kind: 'sl' | 'tp'): number | null {
+  const level = d[kind];
+  if (level.source === 'dist') return distDollars(level, d.symbol);
+  const x = derive(d);
+  return kind === 'sl' ? x.slDist : x.tpDist;
+}
+
+const tpAt = (d: TradeDraft, slDist: number): Level =>
+  distLevel(Math.round(slDist * targetRrOf(d) * 100) / 100, d.tp.unit, d.symbol);
+
+/**
+ * The SL anchors the trade: after it changes, the lot risks the risk % of the balance and the
+ * TP sits at the target RR. Leaves out what it can't work out yet.
+ */
+export function anchorToSl(d: TradeDraft, balance: number | null): Partial<TradeDraft> {
+  const slDist = levelDollars(d, 'sl');
+  if (slDist == null || slDist <= 0) return {};
+  const pct = parseNumber(d.riskPercent);
+  const lot = balance != null && pct != null ? lotForRisk(balance, pct, slDist, d.symbol) : null;
+  return { tp: tpAt(d, slDist), ...(lot != null && { lot: String(lot) }) };
+}
+
+/** After the RR changes: the TP moves to that RR from the SL. */
+export function tpForTargetRr(d: TradeDraft): Partial<TradeDraft> {
+  const slDist = levelDollars(d, 'sl');
+  return slDist != null && slDist > 0 ? { tp: tpAt(d, slDist) } : {};
+}
+
+/** After the risk % changes: the lot re-sizes to it, keeping the SL. */
+export function lotForRiskPercent(d: TradeDraft, balance: number | null): Partial<TradeDraft> {
+  const slDist = levelDollars(d, 'sl');
+  const pct = parseNumber(d.riskPercent);
+  if (balance == null || pct == null || slDist == null) return {};
+  const lot = lotForRisk(balance, pct, slDist, d.symbol);
+  return lot != null ? { lot: String(lot) } : {};
+}
+
+/** After the TP is typed by hand: the target RR follows the levels. */
+export function targetRrFromLevels(d: TradeDraft): Partial<TradeDraft> {
+  const sl = levelDollars(d, 'sl');
+  const tp = levelDollars(d, 'tp');
+  if (sl == null || tp == null || sl <= 0 || tp <= 0) return {};
+  return { targetRr: String(Math.round((tp / sl) * 100) / 100) };
+}
+
 /**
  * SL and TP sized from the lot and risk %: the SL risks that share of the account balance, the
- * TP keeps the current RR (or 2 when there isn't one yet). Null when anything is missing.
+ * TP sits at the target RR. Null when anything is missing.
  */
 export function sizeLevels(d: TradeDraft, balance: number | null): Partial<TradeDraft> | null {
   const lot = parseNumber(d.lot);
@@ -272,8 +329,7 @@ export function sizeLevels(d: TradeDraft, balance: number | null): Partial<Trade
   if (balance == null || lot == null || pct == null) return null;
   const slDist = slDistanceForRisk(balance, pct, lot, d.symbol);
   if (slDist == null) return null;
-  const rr = derive(d).rr ?? TARGET_RR;
-  const tpDist = Math.round(slDist * rr * 100) / 100;
+  const tpDist = Math.round(slDist * targetRrOf(d) * 100) / 100;
   return {
     sl: distLevel(slDist, d.sl.unit, d.symbol),
     tp: distLevel(tpDist, d.tp.unit, d.symbol),
