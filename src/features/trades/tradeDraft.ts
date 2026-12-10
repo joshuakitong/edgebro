@@ -92,6 +92,15 @@ export interface TradeDraft {
 
 const emptyLevel = (unit: DistUnit): Level => ({ price: '', dist: '', unit, source: 'price' });
 
+/**
+ * A change to the trade's LTF carries the outcome timeframe with it while the two still match,
+ * so the outcome defaults to the trade's LTF but keeps a timeframe picked for it on purpose.
+ */
+export function followLtf(d: TradeDraft, patch: Partial<TradeDraft>): Partial<TradeDraft> {
+  if (patch.ltfTf === undefined || 'outcomeTf' in patch || d.outcomeTf !== d.ltfTf) return patch;
+  return { ...patch, outcomeTf: patch.ltfTf };
+}
+
 /** A new trade's chart timeframes start from the day's trend bias timeframes. */
 export function newDraft(
   day: Pick<TradingDay, 'date' | 'is_backtest'> &
@@ -112,7 +121,7 @@ export function newDraft(
     tp: emptyLevel(unit),
     tradeBias: null,
     poiTf: '15m',
-    outcomeTf: '15m',
+    outcomeTf: day.ltf_tf || '5m',
     htfTf: day.htf_tf || '1h',
     mtfTf: day.mtf_tf || '15m',
     ltfTf: day.ltf_tf || '5m',
@@ -170,7 +179,7 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     tp: { price: str(t.tp), dist: '', unit, source: 'price' },
     tradeBias: t.trade_bias,
     poiTf: t.poi_tf ?? '',
-    outcomeTf: t.outcome_tf ?? '15m',
+    outcomeTf: t.outcome_tf ?? t.ltf_chart_tf ?? '15m',
     htfTf: t.htf_chart_tf ?? '4h',
     mtfTf: t.mtf_chart_tf ?? '1h',
     ltfTf: t.ltf_chart_tf ?? '15m',

@@ -19,6 +19,7 @@ import { GradeBadge, ResultLabel } from './TradeBadges';
 import {
   derive,
   draftFromTrade,
+  followLtf,
   linkIds,
   newDraft,
   toColumns,
@@ -121,7 +122,7 @@ export function TradeEditor({
   }, [dirty]);
 
   function set(patch: Partial<TradeDraft>) {
-    setDraft((d) => ({ ...d, ...patch }));
+    setDraft((d) => ({ ...d, ...followLtf(d, patch) }));
     setErrors([]);
   }
 

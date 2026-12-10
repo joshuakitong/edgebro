@@ -4,6 +4,7 @@ import {
   newTradeErrors,
   derive,
   draftFromTrade,
+  followLtf,
   levelDistText,
   levelPriceText,
   linkIds,
@@ -45,9 +46,22 @@ describe('newDraft', () => {
 
   it('starts the chart timeframes at 1h, 15m and 5m and saves them on the trade', () => {
     const d = draft();
-    expect([d.htfTf, d.mtfTf, d.ltfTf, d.outcomeTf]).toEqual(['1h', '15m', '5m', '15m']);
+    expect([d.htfTf, d.mtfTf, d.ltfTf, d.outcomeTf]).toEqual(['1h', '15m', '5m', '5m']);
     const cols = toColumns({ ...d, orderType: 'sell_limit', entry: '4000', htfTf: 'D' }, day);
     expect([cols.htf_chart_tf, cols.mtf_chart_tf, cols.ltf_chart_tf]).toEqual(['D', '15m', '5m']);
+  });
+});
+
+describe('outcome timeframe', () => {
+  it("defaults to the trade's LTF", () => {
+    expect(newDraft({ ...day, ltf_tf: '1m' }).outcomeTf).toBe('1m');
+  });
+
+  it('follows the LTF while they match, and stays once picked', () => {
+    const d = draft();
+    expect(followLtf(d, { ltfTf: '1m' })).toEqual({ ltfTf: '1m', outcomeTf: '1m' });
+    expect(followLtf({ ...d, outcomeTf: '1h' }, { ltfTf: '1m' })).toEqual({ ltfTf: '1m' });
+    expect(followLtf(d, { htfTf: '4h' })).toEqual({ htfTf: '4h' });
   });
 });
 
