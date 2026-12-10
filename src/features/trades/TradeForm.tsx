@@ -30,6 +30,7 @@ import {
   anchorToSl,
   lotForRiskPercent,
   resultFill,
+  riskPercentForDollars,
   sizeLevels,
   targetRrFromLevels,
   targetRrOf,
@@ -142,6 +143,19 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
   };
   const pct = parseNumber(draft.riskPercent);
   const [editingPlan, setEditingPlan] = useState(false);
+  // Risk can be typed as a % of the balance or as dollars; dollars are converted to the %.
+  const [riskUnit, setRiskUnit] = useState<'%' | '$'>('%');
+  const [riskDollars, setRiskDollars] = useState('');
+  const setRisk = (riskPercent: string) =>
+    set({ riskPercent, ...lotForRiskPercent({ ...draft, riskPercent }, balance) });
+  const toggleRiskUnit = () => {
+    if (riskUnit === '%') {
+      setRiskDollars(pct != null && balance != null ? String(Math.round(balance * pct) / 100) : '');
+      setRiskUnit('$');
+    } else {
+      setRiskUnit('%');
+    }
+  };
   // Picking a side sets the trend bias to match it (buy → bullish, sell → bearish).
   const withSide = (patch: Partial<TradeDraft>): Partial<TradeDraft> => {
     const next = { ...draft, ...patch };
@@ -185,7 +199,7 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Lot size">
           {(id) => (
             <Input
@@ -208,15 +222,6 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
             />
           )}
         </Field>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-muted">SL / TP</span>
-          <p
-            className="flex h-9 items-center rounded-lg bg-bg px-3 text-sm font-medium num"
-            aria-label="SL and TP prices"
-          >
-            {derived.sl ?? '-'} / {derived.tp ?? '-'}
-          </p>
-        </div>
       </div>
 
       <div className="-mt-2 flex flex-wrap items-center gap-1">
@@ -269,18 +274,31 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
                 />
               )}
             </Field>
-            <Field label="Risk %">
+            <Field label="Risk">
               {(id) => (
-                <Input
-                  id={id}
-                  inputMode="decimal"
-                  className="h-8 num"
-                  value={draft.riskPercent}
-                  onChange={(e) => {
-                    const next = { ...draft, riskPercent: e.target.value };
-                    set({ riskPercent: e.target.value, ...lotForRiskPercent(next, balance) });
-                  }}
-                />
+                <div className="relative">
+                  <Input
+                    id={id}
+                    inputMode="decimal"
+                    className={cn('h-8 num', balance != null && 'pr-10')}
+                    value={riskUnit === '%' ? draft.riskPercent : riskDollars}
+                    onChange={(e) => {
+                      if (riskUnit === '%') return setRisk(e.target.value);
+                      setRiskDollars(e.target.value);
+                      setRisk(riskPercentForDollars(e.target.value, balance));
+                    }}
+                  />
+                  {balance != null && (
+                    <button
+                      type="button"
+                      onClick={toggleRiskUnit}
+                      title={`Switch to ${riskUnit === '%' ? '$' : '%'}`}
+                      className="absolute inset-y-1 right-1 rounded-md px-2 text-xs text-muted hover:bg-surface-raised hover:text-text"
+                    >
+                      {riskUnit}
+                    </button>
+                  )}
+                </div>
               )}
             </Field>
           </div>
@@ -303,10 +321,11 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
         <Button
           variant="ghost"
           size="sm"
-          aria-label={editingPlan ? 'Done editing RR and risk' : 'Edit RR and risk'}
+          aria-label={editingPlan ? 'Save RR and risk' : 'Edit RR and risk'}
+          title={editingPlan ? 'Save' : 'Edit'}
           onClick={() => setEditingPlan((v) => !v)}
         >
-          {editingPlan ? 'Done' : 'Edit'}
+          {editingPlan ? <SaveIcon /> : <EditIcon />}
         </Button>
       </div>
       {derived.warnings.length > 0 && (
@@ -787,5 +806,34 @@ function ReviewSection({ draft, set }: TradeFormProps) {
         )}
       </Field>
     </Section>
+  );
+}
+
+const iconProps = {
+  width: 16,
+  height: 16,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': true,
+} as const;
+
+function EditIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
+}
+
+function SaveIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
   );
 }
