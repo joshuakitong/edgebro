@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { tagsOfKind, useTags } from '../../data/tags';
 import { formatDay, formatTimePair, zonedToUtc } from '../../domain/time';
 import {
@@ -10,7 +10,6 @@ import {
   directionFor,
   TRADE_BIASES,
   SYMBOLS,
-  toPips,
   type CheckKey,
   type Direction,
   type OrderType,
@@ -27,7 +26,18 @@ import { BiasPicker } from '../journal/BiasPicker';
 import { TagPicker } from '../tags/TagPicker';
 import { LevelInput } from './LevelInput';
 import { GradeBadge } from './TradeBadges';
-import { resultFill, sizeLevels, type Derived, type DistUnit, type TradeDraft } from './tradeDraft';
+import {
+  anchorToSl,
+  lotForRiskPercent,
+  resultFill,
+  sizeLevels,
+  targetRrFromLevels,
+  targetRrOf,
+  tpForTargetRr,
+  type Derived,
+  type DistUnit,
+  type TradeDraft,
+} from './tradeDraft';
 import { TimeframeSelect } from '../screenshots/TimeframeSelect';
 import { RESULT_TONE, rTone } from './tradeStyle';
 
@@ -119,10 +129,19 @@ export function TradeForm(props: TradeFormProps) {
 
 function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: TradeFormProps) {
   const symbol = draft.symbol;
-  // Lot and Risk % re-size SL and TP; typing SL or TP afterwards still overrides them.
+  // The SL anchors the order: it sizes the lot (from the risk %) and the TP (from the RR). The
+  // lot works backwards to SL and TP; a TP typed by hand updates the RR.
   const sized = (patch: Partial<TradeDraft>) =>
     set({ ...patch, ...(sizeLevels({ ...draft, ...patch }, balance) ?? {}) });
+  const onSl = (sl: TradeDraft['sl']) => set({ sl, ...anchorToSl({ ...draft, sl }, balance) });
+  const onTp = (tp: TradeDraft['tp']) => set({ tp, ...targetRrFromLevels({ ...draft, tp }) });
+  const onEntry = (entry: string) => {
+    const next = { ...draft, entry };
+    // An SL typed as a price is a new distance once the entry moves.
+    set({ entry, ...(draft.sl.source === 'price' ? anchorToSl(next, balance) : {}) });
+  };
   const pct = parseNumber(draft.riskPercent);
+  const [editingPlan, setEditingPlan] = useState(false);
   // Picking a side sets the trend bias to match it (buy → bullish, sell → bearish).
   const withSide = (patch: Partial<TradeDraft>): Partial<TradeDraft> => {
     const next = { ...draft, ...patch };
@@ -178,26 +197,6 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
             />
           )}
         </Field>
-        <Field
-          label="Risk %"
-          hint={
-            balance == null
-              ? 'Add a starting balance to the account to fill SL and TP.'
-              : pct != null
-                ? `${formatMoney((balance * pct) / 100)} of ${formatMoney(balance)}`
-                : undefined
-          }
-        >
-          {(id) => (
-            <Input
-              id={id}
-              inputMode="decimal"
-              className="num"
-              value={draft.riskPercent}
-              onChange={(e) => sized({ riskPercent: e.target.value })}
-            />
-          )}
-        </Field>
         <Field label="Entry price">
           {(id) => (
             <Input
@@ -205,10 +204,19 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
               inputMode="decimal"
               className="num"
               value={draft.entry}
-              onChange={(e) => set({ entry: e.target.value })}
+              onChange={(e) => onEntry(e.target.value)}
             />
           )}
         </Field>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-muted">SL / TP</span>
+          <p
+            className="flex h-9 items-center rounded-lg bg-bg px-3 text-sm font-medium num"
+            aria-label="SL and TP prices"
+          >
+            {derived.sl ?? '-'} / {derived.tp ?? '-'}
+          </p>
+        </div>
       </div>
 
       <div className="-mt-2 flex flex-wrap items-center gap-1">
@@ -228,7 +236,7 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
       <LevelInput
         kind="sl"
         level={draft.sl}
-        onChange={(sl) => set({ sl })}
+        onChange={onSl}
         entry={derived.entry}
         direction={derived.direction}
         symbol={symbol}
@@ -237,30 +245,70 @@ function OrderSection({ draft, set, derived, dayDate, onUnitChange, balance }: T
       <LevelInput
         kind="tp"
         level={draft.tp}
-        onChange={(tp) => set({ tp })}
+        onChange={onTp}
         entry={derived.entry}
         direction={derived.direction}
         symbol={symbol}
         onUnitChange={onUnitChange}
       />
 
-      <dl className="grid grid-cols-3 gap-3 rounded-lg bg-bg px-4 py-3">
-        <Stat label="RR">
-          <span className={derived.rr != null && derived.rr < 2 ? 'text-warn' : ''}>
-            {derived.rr ?? '-'}
-          </span>
-        </Stat>
-        <Stat label="SL / TP">
-          {derived.slDist ?? '-'} / {derived.tpDist ?? '-'}
-          {derived.slDist != null && (
-            <span className="block text-xs text-muted">
-              {toPips(derived.slDist, symbol)} /{' '}
-              {derived.tpDist != null ? toPips(derived.tpDist, symbol) : '-'} pips
-            </span>
-          )}
-        </Stat>
-        <Stat label="Risk">{derived.risk != null ? formatMoney(derived.risk) : '-'}</Stat>
-      </dl>
+      <div className="flex items-start gap-3 rounded-lg bg-bg px-4 py-3">
+        {editingPlan ? (
+          <div className="grid flex-1 grid-cols-2 gap-3">
+            <Field label="RR">
+              {(id) => (
+                <Input
+                  id={id}
+                  inputMode="decimal"
+                  className="h-8 num"
+                  value={draft.targetRr}
+                  onChange={(e) => {
+                    const next = { ...draft, targetRr: e.target.value };
+                    set({ targetRr: e.target.value, ...tpForTargetRr(next) });
+                  }}
+                />
+              )}
+            </Field>
+            <Field label="Risk %">
+              {(id) => (
+                <Input
+                  id={id}
+                  inputMode="decimal"
+                  className="h-8 num"
+                  value={draft.riskPercent}
+                  onChange={(e) => {
+                    const next = { ...draft, riskPercent: e.target.value };
+                    set({ riskPercent: e.target.value, ...lotForRiskPercent(next, balance) });
+                  }}
+                />
+              )}
+            </Field>
+          </div>
+        ) : (
+          <dl className="grid flex-1 grid-cols-2 gap-3">
+            <Stat label="RR">
+              <span className={targetRrOf(draft) < 2 ? 'text-warn' : ''}>{targetRrOf(draft)}</span>
+            </Stat>
+            <Stat label="Risk">
+              {pct != null ? `${pct}%` : '-'}
+              {pct != null && balance != null && ` (${formatMoney((balance * pct) / 100)})`}
+              {balance == null && (
+                <span className="block text-xs font-normal text-muted">
+                  Add a starting balance to the account to size the lot.
+                </span>
+              )}
+            </Stat>
+          </dl>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={editingPlan ? 'Done editing RR and risk' : 'Edit RR and risk'}
+          onClick={() => setEditingPlan((v) => !v)}
+        >
+          {editingPlan ? 'Done' : 'Edit'}
+        </Button>
+      </div>
       {derived.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-warn">
           {derived.warnings.map((w) => (
