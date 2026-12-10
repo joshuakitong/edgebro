@@ -93,15 +93,6 @@ describe('trading_days', () => {
     });
   });
 
-  it('defaults the bias timeframes to 4h / 1h / 15m', async () => {
-    const { rows } = await asUser(db, OWNER, (tx) =>
-      tx.query<{ htf_tf: string; mtf_tf: string; ltf_tf: string }>(
-        'select htf_tf, mtf_tf, ltf_tf from public.trading_days limit 1',
-      ),
-    );
-    expect(rows[0]).toEqual({ htf_tf: '4h', mtf_tf: '1h', ltf_tf: '15m' });
-  });
-
   it('deletes days with their account', async () => {
     const { rows } = await asUser(db, OWNER, async (tx) => {
       await tx.query("delete from public.accounts where name in ('Days', 'BT', 'Empty')");
@@ -868,6 +859,24 @@ describe('account objectives as percentages', () => {
     await expect(
       asUser(db, OWNER, (tx) => tx.query('update public.accounts set max_loss_pct = 150')),
     ).rejects.toThrow();
+    await db.close();
+  }, 60_000);
+});
+
+describe('default day timeframes', () => {
+  it('starts new days on 1h / 15m / 5m', async () => {
+    const db = await freshDb();
+    const rows = await asUser(db, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('P', 'personal') returning id",
+      );
+      await tx.query(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-12-11')",
+        [acc.rows[0].id],
+      );
+      return (await tx.query('select htf_tf, mtf_tf, ltf_tf from public.trading_days')).rows;
+    });
+    expect(rows).toEqual([{ htf_tf: '1h', mtf_tf: '15m', ltf_tf: '5m' }]);
     await db.close();
   }, 60_000);
 });
