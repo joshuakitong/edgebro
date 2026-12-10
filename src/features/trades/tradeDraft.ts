@@ -311,6 +311,16 @@ export function lotForRiskPercent(d: TradeDraft, balance: number | null): Partia
   return lot != null ? { lot: String(lot) } : {};
 }
 
+/**
+ * The risk % for a dollar amount typed against the balance, to the 3 decimals the column keeps.
+ * Empty when either side is missing or not positive.
+ */
+export function riskPercentForDollars(dollars: string, balance: number | null): string {
+  const amount = parseNumber(dollars);
+  if (amount == null || amount <= 0 || balance == null || balance <= 0) return '';
+  return String(Math.round((amount / balance) * 100 * 1000) / 1000);
+}
+
 /** After the TP is typed by hand: the target RR follows the levels. */
 export function targetRrFromLevels(d: TradeDraft): Partial<TradeDraft> {
   const sl = levelDollars(d, 'sl');
