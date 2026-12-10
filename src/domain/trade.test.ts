@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   biasForDirection,
   slDistanceForRisk,
+  lotForRisk,
   directionFor,
   distance,
   estimatePnl,
@@ -153,5 +154,14 @@ describe('biasForDirection', () => {
     expect(biasForDirection('buy')).toBe('bullish');
     expect(biasForDirection('sell')).toBe('bearish');
     expect(biasForDirection(null)).toBeNull();
+  });
+});
+
+describe('lotForRisk', () => {
+  it('risks the % of the balance over the SL distance, to 0.01 lot', () => {
+    expect(lotForRisk(100000, 1, 10)).toBe(1);
+    expect(lotForRisk(100000, 1, 15)).toBe(0.67);
+    expect(lotForRisk(100000, 0.01, 50)).toBe(0.01);
+    expect(lotForRisk(100000, 1, 0)).toBeNull();
   });
 });

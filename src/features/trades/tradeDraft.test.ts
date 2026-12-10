@@ -10,6 +10,10 @@ import {
   newDraft,
   resultFill,
   sizeLevels,
+  anchorToSl,
+  lotForRiskPercent,
+  targetRrFromLevels,
+  tpForTargetRr,
   switchUnit,
   toColumns,
   validate,
@@ -200,6 +204,58 @@ describe('derive', () => {
   });
 });
 
+describe('SL-anchored sizing', () => {
+  const buy = (patch: Partial<TradeDraft> = {}) =>
+    draft({ orderType: 'buy_limit', entry: '3000', ...patch });
+  const slDist = (dist: string) => ({
+    price: '',
+    dist,
+    unit: '$' as const,
+    source: 'dist' as const,
+  });
+
+  it('starts at 2 RR and 1% risk', () => {
+    expect([draft().targetRr, draft().riskPercent]).toEqual(['2', '1']);
+  });
+
+  it('sizes the lot and TP from the SL: 10 → 1 lot, TP 20, levels 2990 / 3020', () => {
+    const d = buy({ sl: slDist('10') });
+    const patch = anchorToSl(d, 100000);
+    expect(patch.lot).toBe('1');
+    expect(patch.tp).toMatchObject({ dist: '20', source: 'dist' });
+    const x = derive({ ...d, ...patch });
+    expect([x.sl, x.tp, x.rr, x.risk]).toEqual([2990, 3020, 2, 1000]);
+  });
+
+  it('sizes from an SL typed as a price, and without an entry from a distance', () => {
+    const d = buy({ sl: { price: '2985', dist: '', unit: '$', source: 'price' } });
+    expect(anchorToSl(d, 100000)).toMatchObject({ lot: '0.67', tp: { dist: '30' } });
+    expect(anchorToSl(draft({ sl: slDist('10') }), 100000).lot).toBe('1');
+  });
+
+  it('still places the TP without an account balance', () => {
+    const patch = anchorToSl(buy({ sl: slDist('10') }), null);
+    expect(patch.lot).toBeUndefined();
+    expect(patch.tp).toMatchObject({ dist: '20' });
+  });
+
+  it('moves the TP when the RR changes and the lot when the risk changes', () => {
+    const d = buy({ sl: slDist('10'), lot: '1' });
+    expect(tpForTargetRr({ ...d, targetRr: '3' }).tp).toMatchObject({ dist: '30' });
+    expect(lotForRiskPercent({ ...d, riskPercent: '0.5' }, 100000)).toEqual({ lot: '0.5' });
+  });
+
+  it('takes the RR from a TP typed by hand', () => {
+    const d = buy({ sl: slDist('10'), tp: slDist('25') });
+    expect(targetRrFromLevels(d)).toEqual({ targetRr: '2.5' });
+  });
+
+  it('moves SL and TP when the lot changes, keeping risk and RR', () => {
+    const patch = sizeLevels(buy({ lot: '0.5', sl: slDist('10') }), 100000)!;
+    expect([patch.sl?.dist, patch.tp?.dist]).toEqual(['20', '40']);
+  });
+});
+
 describe('sizeLevels', () => {
   it('sizes the SL from lot and risk % and keeps a 2R TP by default', () => {
     const patch = sizeLevels(draft({ lot: '1', riskPercent: '1' }), 100000);
@@ -207,12 +263,13 @@ describe('sizeLevels', () => {
     expect(patch?.tp).toMatchObject({ dist: '20', source: 'dist' });
   });
 
-  it('keeps the current RR and the chosen unit', () => {
+  it('keeps the target RR and the chosen unit', () => {
     const d = draft({
       orderType: 'buy_limit',
       entry: '4000',
       lot: '0.5',
       riskPercent: '0.5',
+      targetRr: '3',
       sl: { price: '3990', dist: '', unit: 'pips', source: 'price' },
       tp: { price: '4030', dist: '', unit: 'pips', source: 'price' },
     });
