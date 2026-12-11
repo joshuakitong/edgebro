@@ -69,6 +69,10 @@ export interface TradingDay {
   flip_htf_bias: Bias | null;
   flip_mtf_bias: Bias | null;
   flip_ltf_bias: Bias | null;
+  /** The flipped set's timeframes; null means the morning's. */
+  flip_htf_tf: string | null;
+  flip_mtf_tf: string | null;
+  flip_ltf_tf: string | null;
   created_at: string;
   account?: Pick<Account, 'name' | 'currency' | 'type' | 'starting_balance'> | null;
 }
@@ -96,6 +100,9 @@ export type TradingDayPatch = Partial<
     | 'flip_htf_bias'
     | 'flip_mtf_bias'
     | 'flip_ltf_bias'
+    | 'flip_htf_tf'
+    | 'flip_mtf_tf'
+    | 'flip_ltf_tf'
   >
 >;
 

@@ -123,13 +123,17 @@ function DayView({ day }: { day: TradingDay }) {
     setDraft((d) => ({ ...d, [key]: value }));
   }
 
-  /** Picking the HTF steps the MTF and LTF down with it; the others change only themselves. */
-  function setTimeframe(key: 'htf_tf' | 'mtf_tf' | 'ltf_tf', tf: string) {
-    const lower = key === 'htf_tf' ? lowerTimeframes(tf) : null;
+  /**
+   * Picking an HTF steps its MTF and LTF down with it, in the morning set and the flipped set
+   * alike; the others change only themselves.
+   */
+  function setTimeframe(key: TfKey, tf: string) {
+    const lower = key === 'htf_tf' || key === 'flip_htf_tf' ? lowerTimeframes(tf) : null;
+    const prefix = key.startsWith('flip_') ? 'flip_' : '';
     setDraft((d) => ({
       ...d,
       [key]: tf,
-      ...(lower && { mtf_tf: lower.mtf, ltf_tf: lower.ltf }),
+      ...(lower && { [`${prefix}mtf_tf`]: lower.mtf, [`${prefix}ltf_tf`]: lower.ltf }),
     }));
   }
 
@@ -147,6 +151,12 @@ function DayView({ day }: { day: TradingDay }) {
             flip_mtf_bias: m.mtf_bias,
             flip_ltf_bias: m.ltf_bias,
           }),
+        ...(on &&
+          !m.flip_htf_tf && {
+            flip_htf_tf: m.htf_tf,
+            flip_mtf_tf: m.mtf_tf,
+            flip_ltf_tf: m.ltf_tf,
+          }),
       };
     });
   }
@@ -161,6 +171,9 @@ function DayView({ day }: { day: TradingDay }) {
         flip_htf_bias: null,
         flip_mtf_bias: null,
         flip_ltf_bias: null,
+        flip_htf_tf: null,
+        flip_mtf_tf: null,
+        flip_ltf_tf: null,
       }),
       day_note: (merged.day_note ?? '').trim() || null,
       no_trade_reason: reason,
@@ -177,9 +190,27 @@ function DayView({ day }: { day: TradingDay }) {
   }
 
   const rows = [
-    { tfKey: 'htf_tf', biasKey: 'htf_bias', flipKey: 'flip_htf_bias', name: 'HTF' },
-    { tfKey: 'mtf_tf', biasKey: 'mtf_bias', flipKey: 'flip_mtf_bias', name: 'MTF' },
-    { tfKey: 'ltf_tf', biasKey: 'ltf_bias', flipKey: 'flip_ltf_bias', name: 'LTF' },
+    {
+      tfKey: 'htf_tf',
+      biasKey: 'htf_bias',
+      flipKey: 'flip_htf_bias',
+      flipTfKey: 'flip_htf_tf',
+      name: 'HTF',
+    },
+    {
+      tfKey: 'mtf_tf',
+      biasKey: 'mtf_bias',
+      flipKey: 'flip_mtf_bias',
+      flipTfKey: 'flip_mtf_tf',
+      name: 'MTF',
+    },
+    {
+      tfKey: 'ltf_tf',
+      biasKey: 'ltf_bias',
+      flipKey: 'flip_ltf_bias',
+      flipTfKey: 'flip_ltf_tf',
+      name: 'LTF',
+    },
   ] as const;
 
   return (
@@ -227,7 +258,13 @@ function DayView({ day }: { day: TradingDay }) {
             </div>
           ))}
         </div>
-        <TrendFlip merged={merged} rows={rows} onFlipped={setFlipped} set={set} />
+        <TrendFlip
+          merged={merged}
+          rows={rows}
+          onFlipped={setFlipped}
+          set={set}
+          setTimeframe={setTimeframe}
+        />
         <Field label="Day note" hint="e.g. bank holiday, FOMC at 2pm NY.">
           {(id) => (
             <Textarea
@@ -287,9 +324,12 @@ function DayView({ day }: { day: TradingDay }) {
   );
 }
 
+type TfKey = 'htf_tf' | 'mtf_tf' | 'ltf_tf' | 'flip_htf_tf' | 'flip_mtf_tf' | 'flip_ltf_tf';
+
 type BiasRow = {
   tfKey: 'htf_tf' | 'mtf_tf' | 'ltf_tf';
   flipKey: 'flip_htf_bias' | 'flip_mtf_bias' | 'flip_ltf_bias';
+  flipTfKey: 'flip_htf_tf' | 'flip_mtf_tf' | 'flip_ltf_tf';
   name: string;
 };
 
@@ -299,11 +339,13 @@ function TrendFlip({
   rows,
   onFlipped,
   set,
+  setTimeframe,
 }: {
   merged: TradingDay;
   rows: readonly BiasRow[];
   onFlipped: (on: boolean) => void;
   set: <K extends keyof TradingDayPatch>(key: K, value: TradingDayPatch[K]) => void;
+  setTimeframe: (key: TfKey, tf: string) => void;
 }) {
   const tags = useTags();
   const killzones = tagsOfKind(tags.data, 'killzone')
@@ -341,9 +383,15 @@ function TrendFlip({
         <div className="flex flex-col gap-4 border-l-2 border-border pl-4">
           {rows.map((r) => (
             <div key={r.name} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-              <div className="flex items-center gap-2 sm:min-w-32">
+              <div className="flex items-center gap-2 sm:min-w-36">
                 <span className="w-9 text-xs font-medium text-muted">{r.name}</span>
-                <span className="text-xs text-muted">{merged[r.tfKey]}</span>
+                <TimeframeSelect
+                  label={`Flipped ${r.name} timeframe`}
+                  value={merged[r.flipTfKey] || merged[r.tfKey]}
+                  onChange={(tf) => setTimeframe(r.flipTfKey, tf)}
+                  className="h-8 w-24"
+                  inputClassName="h-8"
+                />
               </div>
               <BiasPicker
                 label={`Flipped ${r.name} bias`}
