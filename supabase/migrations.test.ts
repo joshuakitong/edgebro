@@ -798,6 +798,31 @@ describe('drop NY lunch', () => {
   }, 60_000);
 });
 
+describe('flip timeframes', () => {
+  it("starts flipped days' timeframes from the morning's and leaves the rest null", async () => {
+    const MIGRATION = '20261219100000_flip_timeframes.sql';
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, async (tx) => {
+      const acc = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('P', 'personal') returning id",
+      );
+      await tx.query(
+        "insert into public.trading_days (account_id, date, trend_flipped, flip_killzone, htf_tf, mtf_tf, ltf_tf) values ($1, '2026-11-12', true, 'NY noon', '4h', '1h', '15m'), ($1, '2026-11-13', false, null, '1h', '15m', '5m')",
+        [acc.rows[0].id],
+      );
+    });
+    await applyMigration(old, MIGRATION);
+    const { rows } = await old.query(
+      'select flip_htf_tf, flip_mtf_tf, flip_ltf_tf from public.trading_days order by date',
+    );
+    expect(rows).toEqual([
+      { flip_htf_tf: '4h', flip_mtf_tf: '1h', flip_ltf_tf: '15m' },
+      { flip_htf_tf: null, flip_mtf_tf: null, flip_ltf_tf: null },
+    ]);
+    await old.close();
+  }, 60_000);
+});
+
 describe('trend flip', () => {
   it('starts unflipped and keeps a flip killzone with its own biases', async () => {
     const db = await freshDb();

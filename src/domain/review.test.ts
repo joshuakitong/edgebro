@@ -245,6 +245,10 @@ describe('prompt after the journal changes', () => {
     );
     expect(dayFlipText({ ...day, trend_flipped: false })).toBe('');
     expect(dayFlipText({ ...day, flip_killzone: null })).toBe('');
+    // The flipped set's own timeframes show, and a timeframe change alone counts as a change.
+    expect(dayFlipText({ ...day, flip_htf_tf: '1h', flip_mtf_tf: '15m', flip_ltf_tf: '5m' })).toBe(
+      'from NY noon: HTF 1h bullish, LTF 5m bearish',
+    );
   });
 
   it('lists no trade days at the end with their reasons', () => {

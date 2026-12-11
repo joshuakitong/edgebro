@@ -510,6 +510,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
             kind="killzone"
             label="Killzone"
             single
+            allowAdd={false}
             selected={kzId ? [kzId] : []}
             onChange={(ids) => set({ killzone: labelOf(killzones, ids) })}
           />
