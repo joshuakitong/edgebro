@@ -140,7 +140,7 @@ Consolidating.
 | EM         | Entry model (liquidity sweep + market shift)                                                       |
 | EE         | Entries and exits reasoning (free text)                                                            |
 | HTFC       | Dropped — equals "bias alignment" in the rating checklist below                                    |
-| KZ         | Killzone (NY open / NY lunch / NY noon, editable list)                                             |
+| KZ         | Killzone (NY open / NY noon, editable list)                                                        |
 | RR         | Derived from distances; warns under 2                                                              |
 | R          | Rating, auto-computed, never hand-picked                                                           |
 
