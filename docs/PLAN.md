@@ -59,7 +59,7 @@ Timeframes default to 4h / 1h / 15m and are editable per day.
 | POI                             | Point of interest  | Primary: timeframe + type (OB, FVG, SZ, DZ), e.g. 15m FVG; secondary (tagged as such): FGZ 0.618 / 0.768                                        |
 | EM (LQ + MS)                    | Entry model        | Confluence tags + free text                                                                                                                     |
 | EE                              | Entries and exits  | Free text (reasoning for E, SL, TP placement)                                                                                                   |
-| KZ                              | Killzone           | NY open / NY lunch / NY noon (editable list)                                                                                                    |
+| KZ                              | Killzone           | NY open / NY noon (editable list)                                                                                                               |
 | RR                              | Risk to reward     | Derived from SL and TP distances; warns under 2                                                                                                 |
 | R                               | Rating             | Auto-graded from the setup checklist (see Setup rating)                                                                                         |
 | Notes                           | Notes              | Free text                                                                                                                                       |
