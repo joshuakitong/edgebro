@@ -266,6 +266,39 @@ describe('prompt after the journal changes', () => {
   });
 });
 
+describe('day note in the prompt', () => {
+  const ctx = { from: null, to: null, mode: 'live' as const };
+
+  it("shows the day note once, on the day's first trade", () => {
+    const text = buildReviewInput(
+      [
+        trade({ id: 'a', dayNote: 'FOMC at 2pm NY' }),
+        trade({ id: 'b', opened_at: '2026-11-12T17:05:00Z', dayNote: 'FOMC at 2pm NY' }),
+      ],
+      tag,
+      ctx,
+    );
+    expect(text.match(/day note: FOMC at 2pm NY/g)).toHaveLength(1);
+    expect(text.indexOf('day note')).toBeLessThan(text.indexOf('#2 '));
+  });
+
+  it('adds the day note to a no trade day', () => {
+    expect(
+      noTradeDaysText([
+        { date: '2026-11-13', reason: 'High impact news', note: null, dayNote: 'NFP' },
+      ]),
+    ).toBe('No trade days\n2026-11-13: High impact news · day note: NFP');
+  });
+
+  it('says only NY open and NY noon are traded', () => {
+    for (const mode of ['live', 'backtest'] as const) {
+      const text = reviewInstructions(mode);
+      expect(text).toContain('NY open and NY noon');
+      expect(text).toContain("I don't trade NY lunch");
+    }
+  });
+});
+
 describe('multiple POIs in the prompt', () => {
   it('joins every POI on the trade line', () => {
     const text = buildReviewInput([trade({ poiTf: '15m', extraPois: ['OB 5m', 'BSLQ'] })], tag, {

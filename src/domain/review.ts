@@ -27,14 +27,17 @@ const FENCE = '```';
 /** How the setup checklist and the grade work now; both modes share it. */
 const CHECKLIST = `Each trade has a setup checklist that the app works out from the trade itself, so it can't be ticked by hand: bias alignment (the trade's trend bias matches at least one of the day's HTF/MTF/LTF trend biases; when the trend flipped mid-session, shown as "→ from <killzone>: …", trades in that killzone or later are checked against the flipped biases), a POI type picked, an entry model picked, a killzone picked, and an RR of 2 or more. It grades the trade A+ to F. The app only lets me add a trade when every check is met, so recent trades rate A+ and a lower grade means an older trade or a later edit: judge recent trades on their result, tags and journals rather than the grade.`;
 
-const SAT_OUT = `Days I deliberately sat out ("no trade days") are listed at the end with the reason.`;
+const SAT_OUT = `Days I deliberately sat out ("no trade days") are listed at the end with the reason. A day can carry a day note (news, a holiday, anything about the day); it shows on that day's first trade.`;
 
-const LIVE_INTRO = `Review my XAUUSD trading journal for the period below. I day-trade the NY session on an FTMO prop account, using limit and market entries off POIs across timeframes with a liquidity sweep plus market shift entry model, set-and-forget with mid-trade check-ins. ${CHECKLIST} Trades also carry entry model, extra confluence, mistake, trade management and emotion tags and free-text journals. On live days I also write an end-of-day review (discipline, psychology and technical scores out of 10, lessons and a journal); it follows that day's last trade. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
+/** Only NY open and NY noon are in the plan; NY lunch trades were discretionary. */
+const KILLZONES = `I don't trade NY lunch: any older trades in the NY lunch killzone were discretionary, not part of my mechanical plan, so treat them as off-plan.`;
+
+const LIVE_INTRO = `Review my XAUUSD trading journal for the period below. I day-trade only two NY killzones, NY open and NY noon, on an FTMO prop account, using limit and market entries off POIs across timeframes with a liquidity sweep plus market shift entry model, set-and-forget with mid-trade check-ins. ${KILLZONES} ${CHECKLIST} Trades also carry entry model, extra confluence, mistake, trade management and emotion tags and free-text journals. On live days I also write an end-of-day review (discipline, psychology and technical scores out of 10, lessons and a journal); it follows that day's last trade. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
 
 Find what repeats. A point belongs in the review only if the trades show it at least twice; cite the trades by their dates (and times when two share a day) in the evidence. Prefer process over outcome: a losing A+ trade that followed the plan is fine, a winning trade that broke it is a warning. Look for links I may not see, such as an emotion that precedes a mistake, a killzone, POI type or POI timeframe that underperforms, trades against one of the day's trend biases, check-ins that lead to moved stops, missed setups that would have worked, low end-of-day scores on the days that went wrong, or the reasons I sit days out.`;
 
 /** Backtests are replayed on past charts: no emotion tags, no end-of-day review, no money at risk. */
-const BACKTEST_INTRO = `Review my XAUUSD backtesting journal for the period below. These are backtest trades I took replaying the NY session on past charts, not live trades. I use limit and market entries off POIs across timeframes with a liquidity sweep plus market shift entry model, set-and-forget with check-ins. ${CHECKLIST} Trades also carry entry model, extra confluence, mistake and trade management tags and free-text journals. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
+const BACKTEST_INTRO = `Review my XAUUSD backtesting journal for the period below. These are backtest trades I took replaying the NY open and NY noon killzones on past charts, not live trades. I use limit and market entries off POIs across timeframes with a liquidity sweep plus market shift entry model, set-and-forget with check-ins. ${KILLZONES} ${CHECKLIST} Trades also carry entry model, extra confluence, mistake and trade management tags and free-text journals. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
 
 Find what repeats. A point belongs in the review only if the trades show it at least twice; cite the trades by their dates (and times when two share a day) in the evidence. Prefer process over outcome: a losing A+ trade that followed the plan is fine, a winning trade that broke it is a warning. Look for links I may not see, such as a killzone, POI type or POI timeframe that underperforms, trades against one of the day's trend biases, check-ins that lead to moved stops, or missed setups that would have worked. Judge the setups and execution only: a backtest records no emotions, so don't comment on psychology.`;
 
@@ -97,6 +100,7 @@ export interface ReviewRow {
     eod_technical: number | null;
     eod_lessons: string | null;
     eod_journal: string | null;
+    day_note?: string | null;
     htf_bias: string | null;
     mtf_bias: string | null;
     ltf_bias: string | null;
@@ -112,7 +116,7 @@ export interface ReviewRow {
 }
 
 export const REVIEW_SELECT =
-  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(id, date, is_backtest, account_id, eod_discipline, eod_psychology, eod_technical, eod_lessons, eod_journal, htf_bias, mtf_bias, ltf_bias, htf_tf, mtf_tf, ltf_tf, trend_flipped, flip_killzone, flip_htf_bias, flip_mtf_bias, flip_ltf_bias)';
+  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(id, date, is_backtest, account_id, eod_discipline, eod_psychology, eod_technical, eod_lessons, eod_journal, day_note, htf_bias, mtf_bias, ltf_bias, htf_tf, mtf_tf, ltf_tf, trend_flipped, flip_killzone, flip_htf_bias, flip_mtf_bias, flip_ltf_bias)';
 
 /**
  * The day's flip, e.g. "from NY noon: LTF 15m bearish": the flipped biases that differ from the
@@ -170,6 +174,7 @@ export function toReviewTrade(r: ReviewRow): ReviewTrade {
       .filter(([, , bias]) => bias)
       .map(([name, tf, bias]) => `${name} ${tf} ${bias}`),
     dayFlip: dayFlipText(d),
+    dayNote: d.day_note ?? null,
     followed_plan: r.followed_plan,
     checks: {
       check_bias: r.check_bias,
@@ -249,6 +254,8 @@ export interface ReviewTrade extends ReportTrade {
   dayBiases?: string[];
   /** The day's mid-session flip, e.g. "from NY noon: LTF 15m bearish". */
   dayFlip?: string;
+  /** The day's own note, e.g. "FOMC at 2pm NY". */
+  dayNote?: string | null;
 }
 
 /** A day the user sat out on purpose, with why. */
@@ -256,6 +263,7 @@ export interface NoTradeDay {
   date: string;
   reason: string | null;
   note: string | null;
+  dayNote?: string | null;
 }
 
 export interface ReviewContext {
@@ -290,6 +298,8 @@ export function buildReviewInput(
       const name = KIND_NAMES[tg.kind] ?? 'tags';
       groups.set(name, [...(groups.get(name) ?? []), tg.label]);
     }
+    const prev = rows[i - 1];
+    const firstOfDay = !prev || (prev.dayId ?? prev.date) !== (t.dayId ?? t.date);
     const lines = [
       `#${i + 1} ${t.date} ${nyTime(t.opened_at)} NY · ${t.direction} ${t.order_type} · result ${t.result ?? 'open'}${
         t.r_multiple != null ? ` (${t.r_multiple}R)` : ''
@@ -297,6 +307,7 @@ export function buildReviewInput(
       t.tradeBias || t.dayBiases?.length || t.dayFlip
         ? `trend bias ${t.tradeBias ?? 'none'}${dayBiasText(t)}`
         : '',
+      firstOfDay && t.dayNote ? `day note: ${clip(t.dayNote, 300)}` : '',
       missed.length ? `missed checks: ${missed.join(', ')}` : 'all checks ticked',
       ...[...groups].map(([name, labels]) => `${name}: ${labels.join(', ')}`),
       live && t.preEmotionIds.length
@@ -334,7 +345,8 @@ export function noTradeDaysText(days: NoTradeDay[]): string {
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((d) => {
       const why = d.reason === 'Others' ? d.note || 'other reason' : d.reason || 'no reason given';
-      return `${d.date}: ${clip(why, 200)}`;
+      const note = d.dayNote ? ` · day note: ${clip(d.dayNote, 300)}` : '';
+      return `${d.date}: ${clip(why, 200)}${note}`;
     });
   return ['No trade days', ...lines].join('\n');
 }
