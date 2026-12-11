@@ -166,6 +166,7 @@ function DayView({ day }: { day: TradingDay }) {
     const flipped = merged.trend_flipped;
     await update.mutateAsync({
       ...draft,
+      ...(flipped && !merged.flip_killzone && { flip_killzone: FLIP_DEFAULT_KZ }),
       ...(!flipped && {
         flip_killzone: null,
         flip_htf_bias: null,
@@ -324,6 +325,8 @@ function DayView({ day }: { day: TradingDay }) {
   );
 }
 
+const FLIP_DEFAULT_KZ = 'NY open';
+
 type TfKey = 'htf_tf' | 'mtf_tf' | 'ltf_tf' | 'flip_htf_tf' | 'flip_mtf_tf' | 'flip_ltf_tf';
 
 type BiasRow = {
@@ -354,6 +357,8 @@ function TrendFlip({
     .map((t) => t.label);
   if (merged.flip_killzone && !killzones.includes(merged.flip_killzone))
     killzones.push(merged.flip_killzone);
+  // The flip starts at NY open (else the first killzone) until another one is picked.
+  const defaultKz = killzones.includes(FLIP_DEFAULT_KZ) ? FLIP_DEFAULT_KZ : (killzones[0] ?? null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -361,16 +366,18 @@ function TrendFlip({
         <Checkbox
           label="Trend flipped"
           checked={merged.trend_flipped}
-          onChange={(e) => onFlipped(e.target.checked)}
+          onChange={(e) => {
+            onFlipped(e.target.checked);
+            if (e.target.checked && !merged.flip_killzone) set('flip_killzone', defaultKz);
+          }}
         />
         {merged.trend_flipped && (
           <Select
             aria-label="Flipped from"
             className="w-44"
-            value={merged.flip_killzone ?? ''}
+            value={merged.flip_killzone ?? defaultKz ?? ''}
             onChange={(e) => set('flip_killzone', e.target.value || null)}
           >
-            <option value="">Flipped from…</option>
             {killzones.map((k) => (
               <option key={k} value={k}>
                 From {k}
@@ -401,9 +408,7 @@ function TrendFlip({
             </div>
           ))}
           <p className="text-xs text-muted">
-            {merged.flip_killzone
-              ? `Trades from ${merged.flip_killzone} on are checked against these biases.`
-              : 'Pick the killzone the trend flipped in.'}
+            Trades from {merged.flip_killzone ?? defaultKz} on are checked against these biases.
           </p>
         </div>
       )}
