@@ -50,7 +50,7 @@ export async function prepareReview(period: ReviewPeriod): Promise<PreparedRevie
   if (period.to) q = q.lte('trading_day.date', period.to);
   let days = supabase
     .from('trading_days')
-    .select('date, no_trade_reason, no_trade_note')
+    .select('date, no_trade_reason, no_trade_note, day_note')
     .eq('no_trade', true)
     .eq('is_backtest', period.mode === 'backtest')
     .limit(500);
@@ -74,8 +74,14 @@ export async function prepareReview(period: ReviewPeriod): Promise<PreparedRevie
       date: string;
       no_trade_reason: string | null;
       no_trade_note: string | null;
+      day_note: string | null;
     }[]
-  ).map((d) => ({ date: d.date, reason: d.no_trade_reason, note: d.no_trade_note }));
+  ).map((d) => ({
+    date: d.date,
+    reason: d.no_trade_reason,
+    note: d.no_trade_note,
+    dayNote: d.day_note,
+  }));
   const prompt = reviewPrompt(rows.map(toReviewTrade), (id) => byId.get(id), {
     ...period,
     noTradeDays,
