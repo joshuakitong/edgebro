@@ -112,27 +112,31 @@ export interface ReviewRow {
     flip_htf_bias?: string | null;
     flip_mtf_bias?: string | null;
     flip_ltf_bias?: string | null;
+    flip_htf_tf?: string | null;
+    flip_mtf_tf?: string | null;
+    flip_ltf_tf?: string | null;
   };
 }
 
 export const REVIEW_SELECT =
-  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(id, date, is_backtest, account_id, eod_discipline, eod_psychology, eod_technical, eod_lessons, eod_journal, day_note, htf_bias, mtf_bias, ltf_bias, htf_tf, mtf_tf, ltf_tf, trend_flipped, flip_killzone, flip_htf_bias, flip_mtf_bias, flip_ltf_bias)';
+  '*, trade_tags(tag_id), journal_emotions(tag_id, phase), trade_checkins(body, at), trading_day:trading_days!inner(id, date, is_backtest, account_id, eod_discipline, eod_psychology, eod_technical, eod_lessons, eod_journal, day_note, htf_bias, mtf_bias, ltf_bias, htf_tf, mtf_tf, ltf_tf, trend_flipped, flip_killzone, flip_htf_bias, flip_mtf_bias, flip_ltf_bias, flip_htf_tf, flip_mtf_tf, flip_ltf_tf)';
 
 /**
- * The day's flip, e.g. "from NY noon: LTF 15m bearish": the flipped biases that differ from the
- * morning's (all of them when none differ), or '' when the day didn't flip.
+ * The day's flip, e.g. "from NY noon: LTF 15m bearish": the flipped biases (with their own
+ * timeframes) that differ from the morning's (all of them when none differ), or '' when the day
+ * didn't flip.
  */
 export function dayFlipText(d: ReviewRow['trading_day']): string {
   if (!d.trend_flipped || !d.flip_killzone) return '';
   const sets = [
-    ['HTF', d.htf_tf, d.htf_bias, d.flip_htf_bias],
-    ['MTF', d.mtf_tf, d.mtf_bias, d.flip_mtf_bias],
-    ['LTF', d.ltf_tf, d.ltf_bias, d.flip_ltf_bias],
+    ['HTF', d.htf_tf, d.htf_bias, d.flip_htf_tf || d.htf_tf, d.flip_htf_bias],
+    ['MTF', d.mtf_tf, d.mtf_bias, d.flip_mtf_tf || d.mtf_tf, d.flip_mtf_bias],
+    ['LTF', d.ltf_tf, d.ltf_bias, d.flip_ltf_tf || d.ltf_tf, d.flip_ltf_bias],
   ] as const;
-  const set = sets.filter(([, , , flip]) => flip);
-  const changed = set.filter(([, , before, flip]) => flip !== before);
+  const set = sets.filter(([, , , , flip]) => flip);
+  const changed = set.filter(([, tf, bias, flipTf, flip]) => flip !== bias || flipTf !== tf);
   const shown = (changed.length ? changed : set).map(
-    ([name, tf, , flip]) => `${name} ${tf} ${flip}`,
+    ([name, , , flipTf, flip]) => `${name} ${flipTf} ${flip}`,
   );
   return shown.length ? `from ${d.flip_killzone}: ${shown.join(', ')}` : '';
 }
