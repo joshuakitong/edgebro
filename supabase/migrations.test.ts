@@ -38,11 +38,11 @@ describe('tags', () => {
           .n;
       });
     const first = await count();
-    expect(first).toBe(39);
+    expect(first).toBe(38);
     await asUser(db, OWNER, (tx) =>
       tx.query("update public.tags set archived = true where label = 'Bored'"),
     );
-    expect(await count()).toBe(39);
+    expect(await count()).toBe(38);
   });
 
   it('does not seed for a stranger', async () => {
@@ -767,6 +767,34 @@ describe('Disc. Z confluence', () => {
     );
     expect(rows.rows.map((r) => r.label)).toEqual(['FGZ 0.5', 'FGZ 0.618', 'FGZ 0.768', 'Disc. Z']);
     await old.close();
+  }, 60_000);
+});
+
+describe('drop NY lunch', () => {
+  it('archives NY lunch and stops seeding it', async () => {
+    const MIGRATION = '20261218100000_drop_ny_lunch.sql';
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, (tx) => tx.query('select public.ensure_default_tags()'));
+    await applyMigration(old, MIGRATION);
+    const { rows } = await old.query<{ label: string; archived: boolean }>(
+      "select label, archived from public.tags where kind = 'killzone' order by sort",
+    );
+    expect(rows).toEqual([
+      { label: 'NY open', archived: false },
+      { label: 'NY lunch', archived: true },
+      { label: 'NY noon', archived: false },
+    ]);
+    await old.close();
+
+    const db = await freshDb();
+    const seeded = await asUser(db, OWNER, async (tx) => {
+      await tx.query('select public.ensure_default_tags()');
+      return tx.query<{ label: string }>(
+        "select label from public.tags where kind = 'killzone' order by sort",
+      );
+    });
+    expect(seeded.rows.map((r) => r.label)).toEqual(['NY open', 'NY noon']);
+    await db.close();
   }, 60_000);
 });
 
