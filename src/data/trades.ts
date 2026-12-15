@@ -74,6 +74,40 @@ export function useDeleteTrade() {
   });
 }
 
+type Neighbor = { id: string } | null;
+
+/** The trades logged just before and after this one in the same account, by when they were logged. */
+export function useTradeNeighbors(trade: TradeDetail | undefined) {
+  return useQuery({
+    queryKey: ['trades', 'neighbors', trade?.id],
+    enabled: !!trade,
+    queryFn: async () => {
+      const t = trade!;
+      const base = () =>
+        supabase
+          .from('trades')
+          .select('id, trading_days!inner(account_id)')
+          .eq('trading_days.account_id', t.trading_day.account_id)
+          .neq('id', t.id);
+      // Ties on created_at (bulk imports) fall back to the id, so every trade is reachable.
+      const [prev, next] = await Promise.all([
+        base()
+          .or(`created_at.lt.${t.created_at},and(created_at.eq.${t.created_at},id.lt.${t.id})`)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(1),
+        base()
+          .or(`created_at.gt.${t.created_at},and(created_at.eq.${t.created_at},id.gt.${t.id})`)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .limit(1),
+      ]);
+      const first = (r: typeof prev): Neighbor => (unwrap(r) as { id: string }[])[0] ?? null;
+      return { prev: first(prev), next: first(next) };
+    },
+  });
+}
+
 export function useTradeList(f: TradeFilters) {
   return useQuery({
     queryKey: ['trades', 'list', f],

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { initialLevel, useCheckins } from '../../data/checkins';
 import { removeScreenshotFiles } from '../../data/screenshots';
 import { tagsOfKind, useTags } from '../../data/tags';
-import { useDeleteTrade, useSaveTrade, useTrade } from '../../data/trades';
+import { useDeleteTrade, useSaveTrade, useTrade, useTradeNeighbors } from '../../data/trades';
 import { useTradingDay } from '../../data/tradingDays';
 import type { TradeDetail, TradingDay } from '../../data/types';
 import { formatDay } from '../../domain/time';
@@ -184,7 +184,7 @@ export function TradeEditor({
 
   return (
     <div className="flex flex-col gap-6 pb-24">
-      <TradeHeader day={day} trade={trade} draft={draft} grade={derived.rating} />
+      <TradeHeader day={day} trade={trade} draft={draft} grade={derived.rating} dirty={dirty} />
       <TradeForm
         draft={draft}
         set={set}
@@ -240,13 +240,16 @@ function TradeHeader({
   trade,
   draft,
   grade,
+  dirty,
 }: {
   day: TradingDay;
   trade?: TradeDetail;
   draft: TradeDraft;
   grade: ReturnType<typeof derive>['rating'];
+  dirty: boolean;
 }) {
   const direction = derive(draft).direction;
+  const neighbors = useTradeNeighbors(trade);
 
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -279,6 +282,42 @@ function TradeHeader({
           </div>
         )}
       </div>
+      {trade && (
+        <div className="flex gap-1">
+          <NavButton to={neighbors.data?.prev?.id} label="← Previous" dirty={dirty} />
+          <NavButton to={neighbors.data?.next?.id} label="Next →" dirty={dirty} />
+        </div>
+      )}
     </div>
+  );
+}
+
+/** A step to the trade logged before or after; asks first when there are unsaved changes. */
+function NavButton({
+  to,
+  label,
+  dirty,
+}: {
+  to: string | undefined;
+  label: string;
+  dirty: boolean;
+}) {
+  if (!to)
+    return (
+      <Button variant="ghost" size="sm" disabled>
+        {label}
+      </Button>
+    );
+  return (
+    <Link
+      to={`/trades/${to}`}
+      onClick={(e) => {
+        if (dirty && !window.confirm('Leave this trade? Unsaved changes will be lost.'))
+          e.preventDefault();
+      }}
+      className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium text-muted hover:bg-surface-raised hover:text-text"
+    >
+      {label}
+    </Link>
   );
 }
