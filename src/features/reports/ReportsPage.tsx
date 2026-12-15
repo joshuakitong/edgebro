@@ -146,6 +146,7 @@ export function ReportsPage() {
           startBalance={account?.starting_balance ?? null}
           currency={account?.currency ?? 'USD'}
           objectives={account}
+          isBacktest={filters.mode === 'backtest'}
         />
       )}
     </>
@@ -159,8 +160,11 @@ function Report({
   startBalance,
   currency,
   objectives,
+  isBacktest,
 }: {
   trades: ReportTrade[];
+  /** Backtests record no emotions, so their emotion cards would always be empty. */
+  isBacktest: boolean;
   startBalance: number | null;
   currency: string;
   objectives: Pick<Account, 'profit_target_pct' | 'max_daily_loss_pct' | 'max_loss_pct'> | null;
@@ -238,8 +242,18 @@ function Report({
       empty: 'No mistakes tagged.',
     },
     { title: 'By trade management', rows: groupStats(trades, ofKind('management'), labelOf) },
-    { title: 'Pre-trade emotion', rows: groupStats(trades, (t) => t.preEmotionIds, labelOf) },
-    { title: 'Post-trade emotion', rows: groupStats(trades, (t) => t.postEmotionIds, labelOf) },
+    ...(isBacktest
+      ? []
+      : [
+          {
+            title: 'Pre-trade emotion',
+            rows: groupStats(trades, (t) => t.preEmotionIds, labelOf),
+          },
+          {
+            title: 'Post-trade emotion',
+            rows: groupStats(trades, (t) => t.postEmotionIds, labelOf),
+          },
+        ]),
     {
       title: 'Followed the plan',
       rows: groupStats(
