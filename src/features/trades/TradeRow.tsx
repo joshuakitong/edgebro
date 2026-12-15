@@ -1,16 +1,27 @@
 import { Link } from 'react-router';
 import type { Trade } from '../../data/types';
+import type { NavState } from '../../lib/backLink';
 import { formatTimePair } from '../../domain/time';
 import { ORDER_TYPES, riskReward } from '../../domain/trade';
 import { formatMoney, formatSigned } from '../../lib/format';
 import { GradeBadge, ResultLabel } from './TradeBadges';
 import { rTone } from './tradeStyle';
 
-export function TradeRow({ trade, extra }: { trade: Trade; extra?: string }) {
+export function TradeRow({
+  trade,
+  extra,
+  state,
+}: {
+  trade: Trade;
+  extra?: string;
+  /** Where the trade page's back link should lead. */
+  state?: NavState;
+}) {
   const rr = riskReward(trade.entry, trade.sl, trade.tp);
   return (
     <Link
       to={`/trades/${trade.id}`}
+      state={state}
       className="grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-surface-raised sm:grid-cols-[auto_minmax(0,1fr)_7rem_5rem_5rem_auto] sm:px-6"
     >
       <span

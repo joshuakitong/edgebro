@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useHere, type NavState } from '../../lib/backLink';
 import { Link, useSearchParams } from 'react-router';
 import { useScopedAccounts } from '../../data/accounts';
 import { useScope } from '../../lib/scope';
@@ -224,6 +225,7 @@ function DayCellView({
   agg: DayAgg | undefined;
   metric: 'r' | 'usd';
 }) {
+  const here = useHere('Calendar');
   const day = Number(date.slice(8));
   const className = cn(
     'flex aspect-square min-w-0 flex-col justify-between rounded-md border p-1.5 sm:aspect-auto sm:min-h-24 sm:p-2',
@@ -259,6 +261,7 @@ function DayCellView({
   return (
     <Link
       to={to}
+      state={{ back: here } satisfies NavState}
       className={cn(className, 'transition-colors hover:border-muted')}
       aria-label={`${date}: ${agg.count} trades`}
     >

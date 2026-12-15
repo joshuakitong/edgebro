@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavState, type NavState } from '../../lib/backLink';
 import { Link, useNavigate, useParams } from 'react-router';
 import { removeScreenshotFiles } from '../../data/screenshots';
 import { tagsOfKind, useTags } from '../../data/tags';
@@ -115,6 +116,8 @@ function DayView({ day }: { day: TradingDay }) {
   const update = useUpdateDay(day.id);
   const remove = useDeleteDay();
   const navigate = useNavigate();
+  // Opened from the calendar (or the trade list): the back link returns there.
+  const { back } = useNavState();
   const [draft, setDraft] = useState<TradingDayPatch>({});
   const merged = { ...day, ...draft };
   const dirty = Object.keys(draft).length > 0;
@@ -218,8 +221,8 @@ function DayView({ day }: { day: TradingDay }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link to="/" className="text-xs text-muted hover:text-text">
-            ← Journal
+          <Link to={back?.to ?? '/'} className="text-xs text-muted hover:text-text">
+            ← {back?.label ?? 'Journal'}
           </Link>
           <DayDate day={day} />
           <p className="text-muted">
@@ -428,6 +431,8 @@ function DayTrades({
 }) {
   const trades = useDayTrades(day.id);
   const navigate = useNavigate();
+  // Handed to the day's trades, so coming back to the day keeps its back link.
+  const { back: dayBack } = useNavState();
   const add = async () => {
     if (beforeAdd) {
       try {
@@ -436,7 +441,7 @@ function DayTrades({
         return; // the day card shows the error
       }
     }
-    navigate(`/days/${day.id}/trades/new`);
+    navigate(`/days/${day.id}/trades/new`, { state: { dayBack } satisfies NavState });
   };
 
   return (
@@ -459,7 +464,7 @@ function DayTrades({
       ) : (
         <Card flush className="divide-y divide-border">
           {trades.data.map((t) => (
-            <TradeRow key={t.id} trade={t} />
+            <TradeRow key={t.id} trade={t} state={{ dayBack }} />
           ))}
         </Card>
       )}
