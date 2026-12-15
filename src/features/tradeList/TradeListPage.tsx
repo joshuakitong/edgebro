@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useHere } from '../../lib/backLink';
 import { useSearchParams } from 'react-router';
 import { accountsForMode, useAccounts, useScopedAccounts } from '../../data/accounts';
 import { tagsOfKind, useTags } from '../../data/tags';
@@ -254,6 +255,7 @@ function FilterBar({
 }
 
 function TradeGroups({ trades, byLogged }: { trades: TradeListItem[]; byLogged: boolean }) {
+  const here = useHere('Trades');
   // Grouped by the month the list is ordered by: logged month or trade month.
   const groups = groupByMonth(
     trades.map((t) => ({
@@ -271,6 +273,7 @@ function TradeGroups({ trades, byLogged }: { trades: TradeListItem[]; byLogged: 
               <TradeRow
                 key={t.id}
                 trade={t}
+                state={{ back: here }}
                 extra={`${byLogged ? `Logged ${formatDateTimePH(t.created_at)} · Trade ` : ''}${formatDay(t.trading_day.date)} · ${t.opened_at ? formatTimePair(t.opened_at) : 'no time'} · ${t.trading_day.account?.name ?? ''}`}
               />
             ))}

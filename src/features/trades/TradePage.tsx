@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavState, type NavState } from '../../lib/backLink';
 import { Link, useNavigate, useParams } from 'react-router';
 import { initialLevel, useCheckins } from '../../data/checkins';
 import { removeScreenshotFiles } from '../../data/screenshots';
@@ -88,6 +89,11 @@ export function TradeEditor({
   const save = useSaveTrade();
   const remove = useDeleteTrade();
   const navigate = useNavigate();
+  const nav = useNavState();
+  const goBack = () => {
+    const { to, state } = backTarget(day, nav);
+    navigate(to, { state });
+  };
   const tags = useTags();
   const killzoneOrder = useMemo(
     () =>
@@ -170,7 +176,7 @@ export function TradeEditor({
           `The trade was saved, but a chart failed to upload: ${e instanceof Error ? e.message : String(e)}`,
         );
       }
-      navigate(`/trades/${id}`, { replace: true });
+      navigate(`/trades/${id}`, { replace: true, state: nav });
     }
   }
 
@@ -179,7 +185,7 @@ export function TradeEditor({
       return;
     await removeScreenshotFiles({ tradeId: trade.id });
     await remove.mutateAsync(trade.id);
-    navigate(`/days/${day.id}`);
+    goBack();
   }
 
   return (
@@ -223,7 +229,7 @@ export function TradeEditor({
               <span className="text-muted">{dirty ? 'Unsaved' : trade ? 'Saved' : ''}</span>
             )}
           </div>
-          <Button variant="ghost" onClick={() => navigate(`/days/${day.id}`)}>
+          <Button variant="ghost" onClick={goBack}>
             {dirty ? 'Cancel' : 'Back'}
           </Button>
           <Button onClick={() => void submit()} disabled={save.isPending || (!!trade && !dirty)}>
@@ -250,12 +256,14 @@ function TradeHeader({
 }) {
   const direction = derive(draft).direction;
   const neighbors = useTradeNeighbors(trade);
+  const nav = useNavState();
+  const back = backTarget(day, nav);
 
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <Link to={`/days/${day.id}`} className="text-xs text-muted hover:text-text">
-          ← {formatDay(day.date)} · {day.account?.name}
+        <Link to={back.to} state={back.state} className="text-xs text-muted hover:text-text">
+          ← {nav.back ? nav.back.label : `${formatDay(day.date)} · ${day.account?.name ?? ''}`}
         </Link>
         <h1 className="mt-1 flex flex-wrap items-center gap-2 text-xl font-semibold">
           {trade ? (
@@ -302,6 +310,7 @@ function NavButton({
   label: string;
   dirty: boolean;
 }) {
+  const nav = useNavState();
   if (!to)
     return (
       <Button variant="ghost" size="sm" disabled>
@@ -311,6 +320,7 @@ function NavButton({
   return (
     <Link
       to={`/trades/${to}`}
+      state={nav}
       onClick={(e) => {
         if (dirty && !window.confirm('Leave this trade? Unsaved changes will be lost.'))
           e.preventDefault();
@@ -320,4 +330,13 @@ function NavButton({
       {label}
     </Link>
   );
+}
+
+/**
+ * Where leaving the trade goes: back to the list it was opened from, else its day (which gets
+ * its own back link again, e.g. the calendar).
+ */
+function backTarget(day: TradingDay, nav: NavState): { to: string; state: NavState | undefined } {
+  if (nav.back) return { to: nav.back.to, state: undefined };
+  return { to: `/days/${day.id}`, state: nav.dayBack ? { back: nav.dayBack } : undefined };
 }
