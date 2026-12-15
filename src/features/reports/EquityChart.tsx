@@ -8,6 +8,8 @@ import { compact, niceTicks, padRange, panRange, zoomRange, type ViewRange } fro
 const HEIGHT = 240;
 const PAD = { top: 12, right: 16, bottom: 28, left: 56 };
 const ZOOM_STEP = 0.6;
+/** After the wheel zooms fully out, the page scrolls only once the wheel has rested this long. */
+const SCROLL_HOLD_MS = 600;
 
 /** A reference line across the chart: one value, or one per curve point (index 0 = start). */
 export interface ChartLine {
@@ -31,6 +33,8 @@ export function EquityChart({
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; range: ViewRange } | null>(null);
+  // When the wheel last zoomed (or was held at full zoom-out); null when the page may scroll.
+  const wheelHeld = useRef<number | null>(null);
   const [width, setWidth] = useState(640);
   const [active, setActive] = useState<number | null>(null);
 
@@ -73,8 +77,20 @@ export function EquityChart({
     const onWheel = (e: WheelEvent) => {
       if (e.deltaY === 0) return;
       const out = e.deltaY > 0;
-      if (out && !zoomed) return; // fully out: let the page scroll
+      if (out && !zoomed) {
+        // Fully out: hold the page while the wheel keeps going, so zooming out doesn't run on
+        // into scrolling. A fresh scroll after a short rest moves the page.
+        const held = wheelHeld.current;
+        if (held != null && e.timeStamp - held < SCROLL_HOLD_MS) {
+          wheelHeld.current = e.timeStamp;
+          e.preventDefault();
+        } else {
+          wheelHeld.current = null;
+        }
+        return;
+      }
       e.preventDefault();
+      wheelHeld.current = e.timeStamp;
       const anchor = Math.min(n - 1, Math.max(0, Math.round(indexAt(e.clientX))));
       setView((v) => zoomRange(v, n, out ? 1 / ZOOM_STEP : ZOOM_STEP, anchor));
     };
