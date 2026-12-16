@@ -481,3 +481,18 @@ describe('riskPercentForDollars', () => {
     expect(riskPercentForDollars('0', 100000)).toBe('');
   });
 });
+
+describe('followed plan', () => {
+  it('saves a trade with a mistake tagged as not following the plan', () => {
+    const base = { ...draft(), orderType: 'sell_limit' as const, entry: '4000' };
+    expect(toColumns({ ...base, followedPlan: true, mistakeIds: ['m'] }, day).followed_plan).toBe(
+      false,
+    );
+    expect(toColumns({ ...base, followedPlan: true, mistakeIds: [] }, day).followed_plan).toBe(
+      true,
+    );
+    expect(toColumns({ ...base, followedPlan: null, mistakeIds: [] }, day).followed_plan).toBe(
+      null,
+    );
+  });
+});
