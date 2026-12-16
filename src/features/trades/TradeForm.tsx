@@ -788,6 +788,16 @@ function ReviewSection({ draft, set }: TradeFormProps) {
         disabled={hasMistakes}
         onChange={(e) => set({ followedPlan: e.target.checked })}
       />
+      <Field label="Trade management">
+        {() => (
+          <TagPicker
+            kind="management"
+            label="Trade management"
+            selected={draft.managementIds}
+            onChange={(ids) => set({ managementIds: ids })}
+          />
+        )}
+      </Field>
       {!(draft.followedPlan === true && !hasMistakes) && (
         <Field label="Mistakes">
           {() => (
@@ -803,16 +813,6 @@ function ReviewSection({ draft, set }: TradeFormProps) {
           )}
         </Field>
       )}
-      <Field label="Trade management">
-        {() => (
-          <TagPicker
-            kind="management"
-            label="Trade management"
-            selected={draft.managementIds}
-            onChange={(ids) => set({ managementIds: ids })}
-          />
-        )}
-      </Field>
     </Section>
   );
 }
