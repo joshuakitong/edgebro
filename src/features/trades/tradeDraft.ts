@@ -533,7 +533,8 @@ export function toColumns(
     r_multiple: x.r,
     rating: x.rating,
     ...x.checks,
-    followed_plan: d.followedPlan,
+    // A trade with a mistake tagged didn't follow the plan.
+    followed_plan: d.mistakeIds.length ? false : d.followedPlan,
   };
 }
 

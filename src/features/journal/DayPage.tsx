@@ -269,7 +269,7 @@ function DayView({ day }: { day: TradingDay }) {
           set={set}
           setTimeframe={setTimeframe}
         />
-        <Field label="Day note" hint="e.g. bank holiday, FOMC at 2pm NY.">
+        <Field label="Day note">
           {(id) => (
             <Textarea
               id={id}

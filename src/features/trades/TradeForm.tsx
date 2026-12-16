@@ -778,24 +778,31 @@ function OutcomeSection({ draft, set, derived, dayDate }: TradeFormProps) {
 }
 
 function ReviewSection({ draft, set }: TradeFormProps) {
+  const hasMistakes = draft.mistakeIds.length > 0;
   return (
     <Section title="Review">
-      <Field label="Mistakes">
-        {() => (
-          <TagPicker
-            kind="mistake"
-            label="Mistakes"
-            tone="loss"
-            selected={draft.mistakeIds}
-            onChange={(ids) => set({ mistakeIds: ids })}
-          />
-        )}
-      </Field>
+      {/* Following the plan rules out mistakes, and a mistake rules out following the plan. */}
       <Checkbox
         label="I followed my trade plan"
-        checked={draft.followedPlan === true}
+        checked={draft.followedPlan === true && !hasMistakes}
+        disabled={hasMistakes}
         onChange={(e) => set({ followedPlan: e.target.checked })}
       />
+      {!(draft.followedPlan === true && !hasMistakes) && (
+        <Field label="Mistakes">
+          {() => (
+            <TagPicker
+              kind="mistake"
+              label="Mistakes"
+              tone="loss"
+              selected={draft.mistakeIds}
+              onChange={(ids) =>
+                set({ mistakeIds: ids, ...(ids.length > 0 && { followedPlan: false }) })
+              }
+            />
+          )}
+        </Field>
+      )}
       <Field label="Trade management">
         {() => (
           <TagPicker
