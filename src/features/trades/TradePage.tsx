@@ -31,6 +31,7 @@ import {
   type TradeDraft,
 } from './tradeDraft';
 import { TradeForm } from './TradeForm';
+import { TrendBiasButton } from './TrendBiasDialog';
 import { loadUnit, saveUnit } from './tradeStyle';
 
 export function NewTradePage() {
@@ -290,12 +291,15 @@ function TradeHeader({
           </div>
         )}
       </div>
-      {trade && (
-        <div className="flex gap-1">
-          <NavButton to={neighbors.data?.prev?.id} label="← Previous" dirty={dirty} />
-          <NavButton to={neighbors.data?.next?.id} label="Next →" dirty={dirty} />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-1">
+        <TrendBiasButton day={day} />
+        {trade && (
+          <>
+            <NavButton to={neighbors.data?.prev?.id} label="← Previous" dirty={dirty} />
+            <NavButton to={neighbors.data?.next?.id} label="Next →" dirty={dirty} />
+          </>
+        )}
+      </div>
     </div>
   );
 }
