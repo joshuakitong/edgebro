@@ -73,6 +73,7 @@ export interface ReviewRow {
   killzone: string | null;
   poi_type: string | null;
   poi_tf: string | null;
+  poi_flip_zone?: boolean;
   extra_pois?: { tf: string | null; type: string | null }[];
   trade_bias: string | null;
   followed_plan: boolean | null;
@@ -164,6 +165,7 @@ export function toReviewTrade(r: ReviewRow): ReviewTrade {
     killzone: r.killzone,
     poi_type: r.poi_type,
     poiTf: r.poi_tf,
+    poiFlipZone: r.poi_flip_zone ?? false,
     extraPois: (r.extra_pois ?? [])
       .filter((p) => p.type || p.tf)
       .map((p) => [p.type ?? '?', p.tf].filter(Boolean).join(' ')),
@@ -252,6 +254,8 @@ export interface ReviewTrade extends ReportTrade {
   /** The trade's own trend bias and POI timeframe. */
   tradeBias?: string | null;
   poiTf?: string | null;
+  /** The POI is a flip zone. */
+  poiFlipZone?: boolean;
   /** POIs after the first, e.g. "OB 5m". */
   extraPois?: string[];
   /** The day's trend biases the bias check compares against, e.g. "HTF 4h bullish". */
@@ -307,7 +311,7 @@ export function buildReviewInput(
     const lines = [
       `#${i + 1} ${t.date} ${nyTime(t.opened_at)} NY · ${t.direction} ${t.order_type} · result ${t.result ?? 'open'}${
         t.r_multiple != null ? ` (${t.r_multiple}R)` : ''
-      } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${[`${t.poi_type ?? '?'}${t.poiTf ? ` ${t.poiTf}` : ''}`, ...(t.extraPois ?? [])].join(' + ')}`,
+      } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${[`${t.poi_type ?? '?'}${t.poiTf ? ` ${t.poiTf}` : ''}`, ...(t.extraPois ?? [])].join(' + ')}${t.poiFlipZone ? ' (flip zone)' : ''}`,
       t.tradeBias || t.dayBiases?.length || t.dayFlip
         ? `trend bias ${t.tradeBias ?? 'none'}${dayBiasText(t)}`
         : '',

@@ -456,6 +456,11 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
             </div>
           );
         })}
+        <Checkbox
+          label="Flip zone?"
+          checked={draft.poiFlipZone}
+          onChange={(e) => set({ poiFlipZone: e.target.checked })}
+        />
         <Input
           aria-label="POI note"
           placeholder="POI note (optional)"
