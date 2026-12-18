@@ -319,5 +319,8 @@ describe('multiple POIs in the prompt', () => {
       'POI FVG 15m (flip zone)',
     );
     expect(buildReviewInput([trade({ poiTf: '15m' })], tag, ctx)).not.toContain('flip zone');
+    expect(
+      buildReviewInput([trade({ poiTf: '15m', extraPois: ['OB 5m (flip zone)'] })], tag, ctx),
+    ).toContain('POI FVG 15m + OB 5m (flip zone)');
   });
 });

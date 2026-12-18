@@ -74,7 +74,7 @@ export interface ReviewRow {
   poi_type: string | null;
   poi_tf: string | null;
   poi_flip_zone?: boolean;
-  extra_pois?: { tf: string | null; type: string | null }[];
+  extra_pois?: { tf: string | null; type: string | null; flip_zone?: boolean }[];
   trade_bias: string | null;
   followed_plan: boolean | null;
   result: Result | null;
@@ -168,7 +168,10 @@ export function toReviewTrade(r: ReviewRow): ReviewTrade {
     poiFlipZone: r.poi_flip_zone ?? false,
     extraPois: (r.extra_pois ?? [])
       .filter((p) => p.type || p.tf)
-      .map((p) => [p.type ?? '?', p.tf].filter(Boolean).join(' ')),
+      .map(
+        (p) =>
+          [p.type ?? '?', p.tf].filter(Boolean).join(' ') + (p.flip_zone ? ' (flip zone)' : ''),
+      ),
     tradeBias: r.trade_bias,
     dayBiases: (
       [
@@ -256,7 +259,7 @@ export interface ReviewTrade extends ReportTrade {
   poiTf?: string | null;
   /** The POI is a flip zone. */
   poiFlipZone?: boolean;
-  /** POIs after the first, e.g. "OB 5m". */
+  /** POIs after the first, e.g. "OB 5m" or "OB 5m (flip zone)". */
   extraPois?: string[];
   /** The day's trend biases the bias check compares against, e.g. "HTF 4h bullish". */
   dayBiases?: string[];
@@ -311,7 +314,7 @@ export function buildReviewInput(
     const lines = [
       `#${i + 1} ${t.date} ${nyTime(t.opened_at)} NY · ${t.direction} ${t.order_type} · result ${t.result ?? 'open'}${
         t.r_multiple != null ? ` (${t.r_multiple}R)` : ''
-      } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${[`${t.poi_type ?? '?'}${t.poiTf ? ` ${t.poiTf}` : ''}`, ...(t.extraPois ?? [])].join(' + ')}${t.poiFlipZone ? ' (flip zone)' : ''}`,
+      } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${[`${t.poi_type ?? '?'}${t.poiTf ? ` ${t.poiTf}` : ''}${t.poiFlipZone ? ' (flip zone)' : ''}`, ...(t.extraPois ?? [])].join(' + ')}`,
       t.tradeBias || t.dayBiases?.length || t.dayFlip
         ? `trend bias ${t.tradeBias ?? 'none'}${dayBiasText(t)}`
         : '',

@@ -24,7 +24,8 @@ HTF/MTF/LTF chart slots, review/reflection, mistakes, and entry/exit emotions on
   `develop` → `main` carries the lot.
 - **Server keys:** none. MT5 sync was removed and the AI review moved off the API on
   2026-12-02/03, so Vercel needs no `SUPABASE_SECRET_KEY` or `ANTHROPIC_API_KEY`. New migrations
-  still go to `edgebro-dev` first, then `edgebro-prod`; see "Applying migrations" below.
+  go straight to `edgebro-prod` (the dev project was deleted on 2026-12-18); see "Applying
+  migrations" below.
 
 ## Applying migrations
 
@@ -39,7 +40,8 @@ PGlite (a real Postgres in WebAssembly with a stub of Supabase's `auth` and `sto
   `create or replace`, so re-applying it is harmless.
 - **SQL editor:** paste each file in filename order.
 
-Dev first; prod only after testing, per the workflow rules.
+There's no dev database since 2026-12-18 (`edgebro-dev` was deleted to free a project slot), so
+migrations go to `edgebro-prod` directly, still only after the user's go-ahead.
 
 ## Build decisions worth knowing
 
@@ -67,9 +69,9 @@ Dev first; prod only after testing, per the workflow rules.
   (confirmed on a real export); its time zone isn't documented, so the import asks.
 - **AI review** runs on the user's Claude plan, not the API: the Review page copies a prompt
   (instructions + the period's trades) for a Claude chat, and saves the JSON reply pasted back.
-- **Supabase:** two projects, `edgebro-dev` and `edgebro-prod` (Singapore). Google provider
-  enabled in both, sharing one Google "Web application" OAuth client whose redirect URIs are
-  both Supabase callback URLs.
+- **Supabase:** one project, `edgebro-prod` (Singapore), with the Google provider enabled.
+  `edgebro-dev` was deleted on 2026-12-18, so Vercel Preview/Development env vars point at a
+  project that no longer exists and previews can't sign in.
 - **Google Auth Platform app is in Testing mode**, with only the one email as a test user. The
   app must still enforce its own allowlist (email check + RLS) regardless, since Testing mode
   status can change.
