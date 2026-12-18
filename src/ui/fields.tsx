@@ -65,7 +65,26 @@ export function Checkbox({
         className,
       )}
     >
-      <input type="checkbox" className="size-4 accent-accent" {...rest} />
+      {/* Drawn by hand so the box gets the same rounded corners as the other controls. */}
+      <span className="relative grid size-4 shrink-0 place-items-center">
+        <input
+          type="checkbox"
+          className="peer size-4 cursor-[inherit] appearance-none rounded border border-muted/60 bg-bg transition-colors checked:border-accent checked:bg-accent"
+          {...rest}
+        />
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden
+          className="pointer-events-none absolute hidden size-3 text-accent-contrast peer-checked:block"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+        </svg>
+      </span>
       <span>{label}</span>
     </label>
   );

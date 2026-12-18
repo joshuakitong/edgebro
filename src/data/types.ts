@@ -145,6 +145,8 @@ export interface Trade {
   /** POIs after the first (poi_tf / poi_type). */
   extra_pois: ExtraPoi[];
   poi_note: string | null;
+  /** The POI is a flip zone. */
+  poi_flip_zone: boolean;
   entry_model: string | null;
   entries_exits: string | null;
   killzone: string | null;
