@@ -292,7 +292,8 @@ function TradeHeader({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <TrendBiasButton day={day} />
+        {/* Only while adding: a saved trade's day is edited on the day page. */}
+        {!trade && <TrendBiasButton day={day} />}
         {trade && (
           <>
             <NavButton to={neighbors.data?.prev?.id} label="← Previous" dirty={dirty} />

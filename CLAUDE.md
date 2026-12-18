@@ -52,7 +52,8 @@ Ask before changing the data model outside the current feature's scope.
 
 ## Guardrails
 
-- Two Supabase projects: `edgebro-dev` for previews, `edgebro-prod` for real data.
+- One Supabase project, `edgebro-prod`. `edgebro-dev` was deleted on 2026-12-18, so Vercel
+  previews have no database and migrations go straight to prod.
 - Service-role keys live only in Vercel env vars, never in the repo.
 - No production migration without an explicit go-ahead.
 

@@ -122,6 +122,8 @@ export type AccountInput = Pick<
 export interface ExtraPoi {
   tf: string | null;
   type: string | null;
+  /** This POI is a flip zone; missing on POIs saved before the flag existed. */
+  flip_zone?: boolean;
 }
 
 export interface Trade {

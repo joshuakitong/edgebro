@@ -59,7 +59,7 @@ export interface TradeDraft {
   ltfTf: string;
   poiType: string | null;
   /** POIs after the first, each with its own timeframe and type. */
-  extraPois: { tf: string; type: string | null }[];
+  extraPois: { tf: string; type: string | null; flipZone: boolean }[];
   poiNote: string;
   poiFlipZone: boolean;
   secondaryPoiIds: string[];
@@ -186,7 +186,11 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     mtfTf: t.mtf_chart_tf ?? '1h',
     ltfTf: t.ltf_chart_tf ?? '15m',
     poiType: t.poi_type,
-    extraPois: (t.extra_pois ?? []).map((p) => ({ tf: p.tf ?? '', type: p.type })),
+    extraPois: (t.extra_pois ?? []).map((p) => ({
+      tf: p.tf ?? '',
+      type: p.type,
+      flipZone: p.flip_zone ?? false,
+    })),
     poiNote: t.poi_note ?? '',
     poiFlipZone: t.poi_flip_zone ?? false,
     secondaryPoiIds: linked('secondary_poi'),
@@ -517,7 +521,7 @@ export function toColumns(
     poi_type: d.poiType,
     extra_pois: d.extraPois
       .filter((p) => p.type || p.tf)
-      .map((p) => ({ tf: text(p.tf), type: p.type })),
+      .map((p) => ({ tf: text(p.tf), type: p.type, flip_zone: p.flipZone })),
     poi_note: text(d.poiNote),
     poi_flip_zone: d.poiFlipZone,
     entry_model: text(d.entryModel),
