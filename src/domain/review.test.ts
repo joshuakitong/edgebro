@@ -312,4 +312,12 @@ describe('multiple POIs in the prompt', () => {
     });
     expect(text).toContain('POI FVG 15m + OB 5m + BSLQ');
   });
+
+  it('marks a flip zone POI', () => {
+    const ctx = { from: null, to: null, mode: 'live' as const };
+    expect(buildReviewInput([trade({ poiTf: '15m', poiFlipZone: true })], tag, ctx)).toContain(
+      'POI FVG 15m (flip zone)',
+    );
+    expect(buildReviewInput([trade({ poiTf: '15m' })], tag, ctx)).not.toContain('flip zone');
+  });
 });

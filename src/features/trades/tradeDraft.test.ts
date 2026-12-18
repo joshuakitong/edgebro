@@ -496,3 +496,15 @@ describe('followed plan', () => {
     );
   });
 });
+
+describe('flip zone', () => {
+  it('starts unticked and saves with the trade', () => {
+    const d = draft();
+    expect(d.poiFlipZone).toBe(false);
+    const cols = toColumns(
+      { ...d, orderType: 'sell_limit', entry: '4000', poiFlipZone: true },
+      day,
+    );
+    expect(cols.poi_flip_zone).toBe(true);
+  });
+});

@@ -61,6 +61,7 @@ export interface TradeDraft {
   /** POIs after the first, each with its own timeframe and type. */
   extraPois: { tf: string; type: string | null }[];
   poiNote: string;
+  poiFlipZone: boolean;
   secondaryPoiIds: string[];
   confluenceIds: string[];
   entryModel: string;
@@ -128,6 +129,7 @@ export function newDraft(
     poiType: null,
     extraPois: [],
     poiNote: '',
+    poiFlipZone: false,
     secondaryPoiIds: [],
     confluenceIds: [],
     entryModel: '',
@@ -186,6 +188,7 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     poiType: t.poi_type,
     extraPois: (t.extra_pois ?? []).map((p) => ({ tf: p.tf ?? '', type: p.type })),
     poiNote: t.poi_note ?? '',
+    poiFlipZone: t.poi_flip_zone ?? false,
     secondaryPoiIds: linked('secondary_poi'),
     confluenceIds: linked('confluence'),
     entryModel: t.entry_model ?? '',
@@ -516,6 +519,7 @@ export function toColumns(
       .filter((p) => p.type || p.tf)
       .map((p) => ({ tf: text(p.tf), type: p.type })),
     poi_note: text(d.poiNote),
+    poi_flip_zone: d.poiFlipZone,
     entry_model: text(d.entryModel),
     entries_exits: text(d.entriesExits),
     killzone: d.killzone,

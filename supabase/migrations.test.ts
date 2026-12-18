@@ -823,6 +823,17 @@ describe('flip timeframes', () => {
   }, 60_000);
 });
 
+describe('POI flip zone', () => {
+  it('defaults to false on trades', async () => {
+    const db = await freshDb();
+    const { rows } = await db.query<{ column_default: string; is_nullable: string }>(
+      "select column_default, is_nullable from information_schema.columns where table_name = 'trades' and column_name = 'poi_flip_zone'",
+    );
+    expect(rows).toEqual([{ column_default: 'false', is_nullable: 'NO' }]);
+    await db.close();
+  }, 60_000);
+});
+
 describe('trend flip', () => {
   it('starts unflipped and keeps a flip killzone with its own biases', async () => {
     const db = await freshDb();
