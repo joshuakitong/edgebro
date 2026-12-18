@@ -435,33 +435,36 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
               extraPois: draft.extraPois.map((p, j) => (j === i ? { ...p, ...patch } : p)),
             });
           return (
-            <div key={i} className="flex flex-wrap items-center gap-2">
-              <TimeframeSelect
-                label={`POI ${n} timeframe`}
-                allowEmpty
-                value={poi.tf}
-                onChange={(tf) => update({ tf })}
-                className="w-24"
-              />
-              <TagPicker
-                kind="poi_type"
-                label={`POI ${n} type`}
-                single
-                allowAdd={false}
-                selected={typeId ? [typeId] : []}
-                onChange={(ids) => update({ type: labelOf(poiTypes, ids) })}
-              />
-              <Checkbox
-                label="Flip zone?"
-                aria-label={`POI ${n} flip zone`}
-                checked={poi.flipZone}
-                onChange={(e) => update({ flipZone: e.target.checked })}
-              />
+            // The fields wrap on their own line; the remove button stays at the top right.
+            <div key={i} className="flex items-start gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <TimeframeSelect
+                  label={`POI ${n} timeframe`}
+                  allowEmpty
+                  value={poi.tf}
+                  onChange={(tf) => update({ tf })}
+                  className="w-24"
+                />
+                <TagPicker
+                  kind="poi_type"
+                  label={`POI ${n} type`}
+                  single
+                  allowAdd={false}
+                  selected={typeId ? [typeId] : []}
+                  onChange={(ids) => update({ type: labelOf(poiTypes, ids) })}
+                />
+                <Checkbox
+                  label="Flip zone?"
+                  aria-label={`POI ${n} flip zone`}
+                  checked={poi.flipZone}
+                  onChange={(e) => update({ flipZone: e.target.checked })}
+                />
+              </div>
               <button
                 type="button"
                 aria-label={`Remove POI ${n}`}
                 title="Remove POI"
-                className="grid size-7 place-items-center rounded text-muted hover:bg-surface-raised hover:text-loss"
+                className="mt-1 grid size-7 shrink-0 place-items-center rounded text-muted hover:bg-surface-raised hover:text-loss"
                 onClick={() => set({ extraPois: draft.extraPois.filter((_, j) => j !== i) })}
               >
                 ×
