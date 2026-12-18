@@ -443,7 +443,7 @@ describe('resultFill', () => {
 
 describe('extra POIs', () => {
   it('meets the POI check when only an extra POI has a type', () => {
-    const d = draft({ poiType: null, extraPois: [{ tf: '', type: 'BSLQ' }] });
+    const d = draft({ poiType: null, extraPois: [{ tf: '', type: 'BSLQ', flipZone: false }] });
     expect(withAutoChecks(d, []).checkPoi).toBe(true);
     expect(withAutoChecks(draft({ poiType: null }), []).checkPoi).toBe(false);
   });
@@ -454,16 +454,16 @@ describe('extra POIs', () => {
         orderType: 'sell_limit',
         entry: '4000',
         extraPois: [
-          { tf: '5m', type: 'OB' },
-          { tf: '', type: null },
-          { tf: '', type: 'BSLQ' },
+          { tf: '5m', type: 'OB', flipZone: true },
+          { tf: '', type: null, flipZone: false },
+          { tf: '', type: 'BSLQ', flipZone: false },
         ],
       }),
       day,
     );
     expect(cols.extra_pois).toEqual([
-      { tf: '5m', type: 'OB' },
-      { tf: null, type: 'BSLQ' },
+      { tf: '5m', type: 'OB', flip_zone: true },
+      { tf: null, type: 'BSLQ', flip_zone: false },
     ]);
   });
 });

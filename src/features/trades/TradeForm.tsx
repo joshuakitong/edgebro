@@ -398,7 +398,9 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => set({ extraPois: [...draft.extraPois, { tf: '', type: null }] })}
+            onClick={() =>
+              set({ extraPois: [...draft.extraPois, { tf: '', type: null, flipZone: false }] })
+            }
           >
             + Add POI
           </Button>
@@ -418,6 +420,11 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
             allowAdd={false}
             selected={poiId ? [poiId] : []}
             onChange={(ids) => set({ poiType: labelOf(poiTypes, ids) })}
+          />
+          <Checkbox
+            label="Flip zone?"
+            checked={draft.poiFlipZone}
+            onChange={(e) => set({ poiFlipZone: e.target.checked })}
           />
         </div>
         {draft.extraPois.map((poi, i) => {
@@ -444,6 +451,12 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
                 selected={typeId ? [typeId] : []}
                 onChange={(ids) => update({ type: labelOf(poiTypes, ids) })}
               />
+              <Checkbox
+                label="Flip zone?"
+                aria-label={`POI ${n} flip zone`}
+                checked={poi.flipZone}
+                onChange={(e) => update({ flipZone: e.target.checked })}
+              />
               <button
                 type="button"
                 aria-label={`Remove POI ${n}`}
@@ -456,11 +469,6 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
             </div>
           );
         })}
-        <Checkbox
-          label="Flip zone?"
-          checked={draft.poiFlipZone}
-          onChange={(e) => set({ poiFlipZone: e.target.checked })}
-        />
         <Input
           aria-label="POI note"
           placeholder="POI note (optional)"
