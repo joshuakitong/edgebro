@@ -32,12 +32,12 @@ const SAT_OUT = `Days I deliberately sat out ("no trade days") are listed at the
 /** Only NY open and NY noon are in the plan; NY lunch trades were discretionary. */
 const KILLZONES = `I don't trade NY lunch: any older trades in the NY lunch killzone were discretionary, not part of my mechanical plan, so treat them as off-plan.`;
 
-const LIVE_INTRO = `Review my XAUUSD trading journal for the period below. I day-trade only two NY killzones, NY open and NY noon, on an FTMO prop account, using limit and market entries off POIs across timeframes with a liquidity sweep plus market shift entry model, set-and-forget with mid-trade check-ins. ${KILLZONES} ${CHECKLIST} Trades also carry entry model, extra confluence, mistake, trade management and emotion tags and free-text journals. On live days I also write an end-of-day review (discipline, psychology and technical scores out of 10, lessons and a journal); it follows that day's last trade. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
+const LIVE_INTRO = `Review my XAUUSD trading journal for the period below. I day-trade only two NY killzones, NY open and NY noon, on an FTMO prop account, using limit and market entries off POIs across timeframes with a liquidity sweep plus market shift entry model, set-and-forget with mid-trade check-ins. ${KILLZONES} ${CHECKLIST} Trades also carry entry model, extra confluence, mistake, trade management and emotion tags and free-text notes and journals, before and after the trade. On live days I also write an end-of-day review (discipline, psychology and technical scores out of 10, lessons and a journal); it follows that day's last trade. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
 
 Find what repeats. A point belongs in the review only if the trades show it at least twice; cite the trades by their dates (and times when two share a day) in the evidence. Prefer process over outcome: a losing A+ trade that followed the plan is fine, a winning trade that broke it is a warning. Look for links I may not see, such as an emotion that precedes a mistake, a killzone, POI type or POI timeframe that underperforms, trades against one of the day's trend biases, check-ins that lead to moved stops, missed setups that would have worked, low end-of-day scores on the days that went wrong, or the reasons I sit days out.`;
 
 /** Backtests are replayed on past charts: no emotion tags, no end-of-day review, no money at risk. */
-const BACKTEST_INTRO = `Review my XAUUSD backtesting journal for the period below. These are backtest trades I took replaying the NY open and NY noon killzones on past charts, not live trades. I use limit and market entries off POIs across timeframes with a liquidity sweep plus market shift entry model, set-and-forget with check-ins. ${KILLZONES} ${CHECKLIST} Trades also carry entry model, extra confluence, mistake and trade management tags and free-text journals. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
+const BACKTEST_INTRO = `Review my XAUUSD backtesting journal for the period below. These are backtest trades I took replaying the NY open and NY noon killzones on past charts, not live trades. I use limit and market entries off POIs across timeframes with a liquidity sweep plus market shift entry model, set-and-forget with check-ins. ${KILLZONES} ${CHECKLIST} Trades also carry entry model, extra confluence, mistake and trade management tags and free-text notes and journals, before and after the trade. ${SAT_OUT} "Missed" trades are setups I saw but didn't take; "cancelled" ones were placed but never filled.
 
 Find what repeats. A point belongs in the review only if the trades show it at least twice; cite the trades by their dates (and times when two share a day) in the evidence. Prefer process over outcome: a losing A+ trade that followed the plan is fine, a winning trade that broke it is a warning. Look for links I may not see, such as a killzone, POI type or POI timeframe that underperforms, trades against one of the day's trend biases, check-ins that lead to moved stops, or missed setups that would have worked. Judge the setups and execution only: a backtest records no emotions, so don't comment on psychology.`;
 
@@ -89,6 +89,7 @@ export interface ReviewRow {
   check_rr: boolean;
   pre_journal: string | null;
   post_journal: string | null;
+  post_notes?: string | null;
   notes: string | null;
   trade_tags: { tag_id: string }[];
   journal_emotions: { tag_id: string; phase: string }[];
@@ -204,6 +205,7 @@ export function toReviewTrade(r: ReviewRow): ReviewTrade {
     order_type: r.order_type,
     pre_journal: r.pre_journal,
     post_journal: r.post_journal,
+    postNotes: r.post_notes ?? null,
     notes: r.notes,
     checkins: [...r.trade_checkins]
       .sort((a, b) => a.at.localeCompare(b.at))
@@ -252,6 +254,8 @@ export interface ReviewTrade extends ReportTrade {
   order_type: string;
   pre_journal: string | null;
   post_journal: string | null;
+  /** Post-trade notes; `notes` are the pre-trade ones. */
+  postNotes?: string | null;
   notes: string | null;
   checkins: string[];
   /** The trade's own trend bias and POI timeframe. */
@@ -328,10 +332,11 @@ export function buildReviewInput(
         ? `post emotions: ${t.postEmotionIds.map(label).join(', ')}`
         : '',
       t.followed_plan != null ? `followed plan: ${t.followed_plan ? 'yes' : 'no'}` : '',
+      t.notes ? `pre notes: ${clip(t.notes, 200)}` : '',
       t.pre_journal ? `pre: ${clip(t.pre_journal, 400)}` : '',
       ...t.checkins.map((c, j) => `check-in ${j + 1}: ${clip(c, 250)}`),
+      t.postNotes ? `post notes: ${clip(t.postNotes, 200)}` : '',
       t.post_journal ? `post: ${clip(t.post_journal, 400)}` : '',
-      t.notes ? `notes: ${clip(t.notes, 200)}` : '',
     ];
     const block = lines.filter(Boolean).join('\n');
     const next = rows[i + 1];

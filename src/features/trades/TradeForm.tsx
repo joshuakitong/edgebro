@@ -620,6 +620,15 @@ function JournalSection({
   }
   return (
     <Section title="Post-trade">
+      <Field label="Notes">
+        {(id) => (
+          <Textarea
+            id={id}
+            value={draft.postNotes}
+            onChange={(e) => set({ postNotes: e.target.value })}
+          />
+        )}
+      </Field>
       <Field label="Journal">
         {(id) => (
           <Textarea

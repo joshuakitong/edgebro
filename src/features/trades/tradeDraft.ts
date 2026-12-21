@@ -77,6 +77,7 @@ export interface TradeDraft {
   closedTime: string;
   preJournal: string;
   postJournal: string;
+  postNotes: string;
   preEmotionIds: string[];
   postEmotionIds: string[];
   result: Result | null;
@@ -145,6 +146,7 @@ export function newDraft(
     closedTime: '',
     preJournal: '',
     postJournal: '',
+    postNotes: '',
     preEmotionIds: [],
     postEmotionIds: [],
     result: null,
@@ -208,6 +210,7 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     closedTime: t.closed_at ? timeIn(new Date(t.closed_at)) : '',
     preJournal: t.pre_journal ?? '',
     postJournal: t.post_journal ?? '',
+    postNotes: t.post_notes ?? '',
     preEmotionIds: emotions('pre'),
     postEmotionIds: emotions('post'),
     result: t.result,
@@ -530,6 +533,7 @@ export function toColumns(
     notes: text(d.notes),
     pre_journal: text(d.preJournal),
     post_journal: text(d.postJournal),
+    post_notes: text(d.postNotes),
     result: d.result,
     opened_at: d.openedTime ? zonedToUtc(day.date, d.openedTime) : null,
     closed_at:
