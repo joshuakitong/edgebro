@@ -22,6 +22,8 @@ import { Checkbox, Input, Select } from '../../ui/fields';
 import { Segmented } from '../../ui/Segmented';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../ui/states';
 import { Metric } from '../tradeList/SummaryStrip';
+import { InfoTip } from '../../ui/InfoTip';
+import { GROUP_HELP, METRIC_HELP } from './metricHelp';
 import { rTone } from '../trades/tradeStyle';
 import { EquityChart, type ChartLine } from './EquityChart';
 import { GroupTable } from './GroupTable';
@@ -270,6 +272,7 @@ function Report({
         {startBalance != null ? (
           <Metric
             label="Balance"
+            help={METRIC_HELP.balance}
             value={money(h.endBalance)}
             sub={
               h.returnPct != null
@@ -280,32 +283,38 @@ function Report({
         ) : (
           <Metric
             label="Net P&L"
+            help={METRIC_HELP.netPnl}
             value={<span className={rTone(h.netPnl)}>{money(h.netPnl)}</span>}
             sub="All accounts"
           />
         )}
         <Metric
           label="Win rate"
+          help={METRIC_HELP.winRate}
           value={s.winRate != null ? `${s.winRate}%` : '-'}
           sub={`${s.wins}W · ${s.losses}L · ${s.breakeven} BE`}
         />
         <Metric
           label="Avg win / loss"
+          help={METRIC_HELP.avgWinLossMoney}
           value={<>{money(s.avgWin)}</>}
           sub={`loss ${money(s.avgLoss)}`}
         />
         <Metric
           label="Profit factor"
+          help={METRIC_HELP.profitFactorExpectancy}
           value={s.profitFactor ?? '-'}
           sub={`expectancy ${money(h.expectancy)}`}
         />
         <Metric
           label="Total R"
+          help={METRIC_HELP.totalRPlanned}
           value={<span className={rTone(s.totalR)}>{formatSigned(s.totalR, 2, 'R')}</span>}
           sub={`avg ${s.avgR != null ? formatSigned(s.avgR, 2, 'R') : '-'} · planned RR ${h.avgPlannedRr ?? '-'}`}
         />
         <Metric
           label="Max drawdown"
+          help={METRIC_HELP.maxDrawdown}
           value={
             <span className={h.drawdown.amount < 0 ? 'text-loss' : ''}>
               {money(h.drawdown.amount)}
@@ -315,12 +324,21 @@ function Report({
         />
         <Metric
           label="Trades"
+          help={METRIC_HELP.trades}
           value={s.count}
           sub={`${s.cancelled} cancelled · ${s.missed} missed · ${s.open} open`}
         />
-        <Metric label="Lots" value={h.totalLots} />
-        <Metric label="Best trade" value={<span className="text-profit">{money(h.best)}</span>} />
-        <Metric label="Worst trade" value={<span className="text-loss">{money(h.worst)}</span>} />
+        <Metric label="Lots" help={METRIC_HELP.lots} value={h.totalLots} />
+        <Metric
+          label="Best trade"
+          help={METRIC_HELP.best}
+          value={<span className="text-profit">{money(h.best)}</span>}
+        />
+        <Metric
+          label="Worst trade"
+          help={METRIC_HELP.worst}
+          value={<span className="text-loss">{money(h.worst)}</span>}
+        />
       </Card>
 
       <Card className="flex flex-col gap-3">
@@ -338,11 +356,14 @@ function Report({
           <>
             {objectiveLines.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <Checkbox
-                  label="Trading Objective Lines"
-                  checked={showObjectives}
-                  onChange={(e) => setShowObjectives(e.target.checked)}
-                />
+                <span className="flex items-center gap-1.5">
+                  <Checkbox
+                    label="Trading Objective Lines"
+                    checked={showObjectives}
+                    onChange={(e) => setShowObjectives(e.target.checked)}
+                  />
+                  <InfoTip label="Trading Objective Lines" text={METRIC_HELP.objectives} />
+                </span>
                 {showObjectives &&
                   objectiveLines.map((l) => (
                     <span key={l.key} className="flex items-center gap-1.5 text-xs text-muted">
@@ -400,7 +421,13 @@ function Report({
         <h2 className="font-semibold">Process</h2>
         <div className="gap-4 lg:columns-2">
           {groups.map((g) => (
-            <GroupTable key={g.title} title={g.title} rows={g.rows} empty={g.empty} />
+            <GroupTable
+              key={g.title}
+              title={g.title}
+              help={GROUP_HELP[g.title]}
+              rows={g.rows}
+              empty={g.empty}
+            />
           ))}
         </div>
       </section>

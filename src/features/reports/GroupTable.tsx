@@ -1,4 +1,5 @@
 import type { GroupRow } from '../../domain/reports';
+import { InfoTip } from '../../ui/InfoTip';
 import { formatSigned } from '../../lib/format';
 import { Card } from '../../ui/Card';
 
@@ -6,16 +7,22 @@ export function GroupTable({
   title,
   rows,
   empty = 'No trades in this view.',
+  help,
 }: {
   title: string;
+  /** What the card groups by, shown in an info tip beside the title. */
+  help?: string;
   rows: GroupRow[];
   empty?: string;
 }) {
   const maxAbs = Math.max(0.01, ...rows.map((r) => Math.abs(r.totalR)));
 
   return (
-    <Card flush className="mb-4 flex break-inside-avoid flex-col overflow-hidden">
-      <h3 className="px-4 pt-4 pb-2 font-semibold sm:px-5">{title}</h3>
+    <Card flush className="mb-4 flex break-inside-avoid flex-col">
+      <h3 className="flex items-center gap-1.5 px-4 pt-4 pb-2 font-semibold sm:px-5">
+        {title}
+        {help && <InfoTip label={title} text={help} />}
+      </h3>
       {rows.length === 0 ? (
         <p className="px-4 pb-4 text-muted sm:px-5">{empty}</p>
       ) : (
