@@ -156,6 +156,8 @@ export interface Trade {
   notes: string | null;
   pre_journal: string | null;
   post_journal: string | null;
+  /** Post-trade notes; `notes` holds the pre-trade ones. */
+  post_notes: string | null;
   result: Result | null;
   opened_at: string | null;
   closed_at: string | null;

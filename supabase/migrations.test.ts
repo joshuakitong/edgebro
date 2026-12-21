@@ -834,6 +834,38 @@ describe('POI flip zone', () => {
   }, 60_000);
 });
 
+describe('post-trade notes', () => {
+  it('moves backtest post-trade journals to notes and leaves live ones', async () => {
+    const MIGRATION = '20261221100000_post_notes.sql';
+    const old = await freshDb({ before: MIGRATION });
+    await asUser(old, OWNER, async (tx) => {
+      // A day is a backtest when its account is.
+      const accs = await tx.query<{ id: string }>(
+        "insert into public.accounts (name, type) values ('B', 'backtest'), ('P', 'personal') returning id",
+      );
+      const days = await tx.query<{ id: string; is_backtest: boolean }>(
+        "insert into public.trading_days (account_id, date) values ($1, '2026-11-12'), ($2, '2026-11-13') returning id, is_backtest",
+        [accs.rows[0].id, accs.rows[1].id],
+      );
+      for (const d of days.rows) {
+        await tx.query(
+          "insert into public.trades (trading_day_id, order_type, direction, post_journal) values ($1, 'buy_limit', 'buy', $2)",
+          [d.id, d.is_backtest ? 'backtest note' : 'live journal'],
+        );
+      }
+    });
+    await applyMigration(old, MIGRATION);
+    const { rows } = await old.query(
+      'select t.post_journal, t.post_notes from public.trades t join public.trading_days d on d.id = t.trading_day_id order by d.date',
+    );
+    expect(rows).toEqual([
+      { post_journal: null, post_notes: 'backtest note' },
+      { post_journal: 'live journal', post_notes: null },
+    ]);
+    await old.close();
+  }, 60_000);
+});
+
 describe('trend flip', () => {
   it('starts unflipped and keeps a flip killzone with its own biases', async () => {
     const db = await freshDb();
