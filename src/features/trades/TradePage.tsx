@@ -296,8 +296,12 @@ function TradeHeader({
         {!trade && <TrendBiasButton day={day} />}
         {trade && (
           <>
-            <NavButton to={neighbors.data?.prev?.id} label="← Previous" dirty={dirty} />
-            <NavButton to={neighbors.data?.next?.id} label="Next →" dirty={dirty} />
+            {/* The account's latest trade (nothing logged after it) can start another on its day. */}
+            {neighbors.data && !neighbors.data.next && (
+              <NavButton to={`/days/${day.id}/trades/new`} label="+ Add trade" dirty={dirty} />
+            )}
+            <NavButton to={tradePath(neighbors.data?.prev?.id)} label="← Previous" dirty={dirty} />
+            <NavButton to={tradePath(neighbors.data?.next?.id)} label="Next →" dirty={dirty} />
           </>
         )}
       </div>
@@ -305,7 +309,12 @@ function TradeHeader({
   );
 }
 
-/** A step to the trade logged before or after; asks first when there are unsaved changes. */
+const tradePath = (id: string | undefined) => id && `/trades/${id}`;
+
+/**
+ * A step to another trade page (the trade logged before or after, or a new one); asks first when
+ * there are unsaved changes.
+ */
 function NavButton({
   to,
   label,
@@ -324,7 +333,7 @@ function NavButton({
     );
   return (
     <Link
-      to={`/trades/${to}`}
+      to={to}
       state={nav}
       onClick={(e) => {
         if (dirty && !window.confirm('Leave this trade? Unsaved changes will be lost.'))
