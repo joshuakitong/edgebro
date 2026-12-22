@@ -291,17 +291,24 @@ function TradeHeader({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-1">
+      {/* Right-aligned, also when it wraps under the title on a phone. */}
+      <div className="ml-auto flex flex-col items-end gap-1">
         {/* Only while adding: a saved trade's day is edited on the day page. */}
         {!trade && <TrendBiasButton day={day} />}
         {trade && (
           <>
+            <div className="flex items-center gap-1">
+              <NavButton
+                to={tradePath(neighbors.data?.prev?.id)}
+                label="← Previous"
+                dirty={dirty}
+              />
+              <NavButton to={tradePath(neighbors.data?.next?.id)} label="Next →" dirty={dirty} />
+            </div>
             {/* The account's latest trade (nothing logged after it) can start another on its day. */}
             {neighbors.data && !neighbors.data.next && (
               <NavButton to={`/days/${day.id}/trades/new`} label="+ Add trade" dirty={dirty} />
             )}
-            <NavButton to={tradePath(neighbors.data?.prev?.id)} label="← Previous" dirty={dirty} />
-            <NavButton to={tradePath(neighbors.data?.next?.id)} label="Next →" dirty={dirty} />
           </>
         )}
       </div>
