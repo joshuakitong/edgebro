@@ -5,9 +5,9 @@ import { initialLevel, useCheckins } from '../../data/checkins';
 import { removeScreenshotFiles } from '../../data/screenshots';
 import { tagsOfKind, useTags } from '../../data/tags';
 import { useDeleteTrade, useSaveTrade, useTrade, useTradeNeighbors } from '../../data/trades';
-import { useTradingDay } from '../../data/tradingDays';
+import { findDayId, useTradingDay } from '../../data/tradingDays';
 import type { TradeDetail, TradingDay } from '../../data/types';
-import { formatDay } from '../../domain/time';
+import { formatDay, todayPH } from '../../domain/time';
 import { dayBiasesAt } from '../../domain/trendFlip';
 import { ORDER_TYPES } from '../../domain/trade';
 import { Button } from '../../ui/Button';
@@ -31,6 +31,7 @@ import {
   type TradeDraft,
 } from './tradeDraft';
 import { TradeForm } from './TradeForm';
+import { NewEntryDialog } from '../journal/NewEntryDialog';
 import { TrendBiasButton } from './TrendBiasDialog';
 import { loadUnit, saveUnit } from './tradeStyle';
 
@@ -305,14 +306,54 @@ function TradeHeader({
               />
               <NavButton to={tradePath(neighbors.data?.next?.id)} label="Next →" dirty={dirty} />
             </div>
-            {/* The account's latest trade (nothing logged after it) can start another on its day. */}
-            {neighbors.data && !neighbors.data.next && (
-              <NavButton to={`/days/${day.id}/trades/new`} label="+ Add trade" dirty={dirty} />
-            )}
+            {/* The account's latest trade (nothing logged after it) can start another on its day;
+                an older one starts a new entry instead. */}
+            {neighbors.data &&
+              (neighbors.data.next ? (
+                <NewEntryButton day={day} dirty={dirty} />
+              ) : (
+                <NavButton to={`/days/${day.id}/trades/new`} label="+ Add trade" dirty={dirty} />
+              ))}
           </>
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * "+ New entry" from an older trade: straight to the account's day for today when it's open
+ * already, otherwise the New entry dialog on that account and today's date.
+ */
+function NewEntryButton({ day, dirty }: { day: TradingDay; dirty: boolean }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function start() {
+    if (dirty && !window.confirm('Leave this trade? Unsaved changes will be lost.')) return;
+    setBusy(true);
+    try {
+      const existing = await findDayId(day.account_id, todayPH());
+      if (existing) navigate(`/days/${existing}`);
+      else setOpen(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Button variant="ghost" size="sm" onClick={() => void start()} disabled={busy}>
+        + New entry
+      </Button>
+      <NewEntryDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        defaultBacktest={day.is_backtest}
+        defaultAccountId={day.account_id}
+      />
+    </>
   );
 }
 

@@ -13,14 +13,23 @@ export function NewEntryDialog({
   open,
   onClose,
   defaultBacktest = false,
+  defaultAccountId = null,
 }: {
   open: boolean;
   onClose: () => void;
   defaultBacktest?: boolean;
+  /** Start on this account instead of the account filter's. */
+  defaultAccountId?: string | null;
 }) {
   return (
     <Dialog open={open} onClose={onClose} title="New entry">
-      {open && <NewEntryForm onClose={onClose} defaultBacktest={defaultBacktest} />}
+      {open && (
+        <NewEntryForm
+          onClose={onClose}
+          defaultBacktest={defaultBacktest}
+          defaultAccountId={defaultAccountId}
+        />
+      )}
     </Dialog>
   );
 }
@@ -28,15 +37,17 @@ export function NewEntryDialog({
 function NewEntryForm({
   onClose,
   defaultBacktest,
+  defaultAccountId,
 }: {
   onClose: () => void;
   defaultBacktest: boolean;
+  defaultAccountId: string | null;
 }) {
   const accounts = useAccounts();
   const [scope] = useScope();
   const openDay = useOpenDay();
   const navigate = useNavigate();
-  const [accountId, setAccountId] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(defaultAccountId);
   const [date, setDate] = useState(todayPH());
 
   const unarchived = (accounts.data ?? []).filter((a) => !a.archived);
