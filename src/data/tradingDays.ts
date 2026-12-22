@@ -44,6 +44,19 @@ export function useLatestDayDate(isBacktest: boolean, accountId: string | null, 
   });
 }
 
+/** The id of an account's day on a date, or null when that day hasn't been opened yet. */
+export async function findDayId(accountId: string, date: string): Promise<string | null> {
+  const rows = unwrap(
+    await supabase
+      .from('trading_days')
+      .select('id')
+      .eq('account_id', accountId)
+      .eq('date', date)
+      .limit(1),
+  ) as { id: string }[];
+  return rows[0]?.id ?? null;
+}
+
 export function useOpenDay() {
   const qc = useQueryClient();
   return useMutation({
