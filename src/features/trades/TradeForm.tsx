@@ -510,7 +510,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
         )}
       </Field>
 
-      <Field label="Entry and exits" hint="Why the entry, SL and TP sit where they do.">
+      <Field label="Entry and exits notes">
         {(id) => (
           <Textarea
             id={id}
