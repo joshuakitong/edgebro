@@ -161,6 +161,14 @@ export const CHECKS = {
 } as const;
 
 export type CheckKey = keyof typeof CHECKS;
+
+/** Stands in for the POI check on a trade that rides the trend on the open without a POI. */
+export const OPEN_MOMENTUM_CHECK = 'Riding the trend on the open';
+
+/** A check's label for this trade: the POI check reads as the momentum one on a no-POI trade. */
+export function checkLabel(key: CheckKey, openMomentum = false): string {
+  return key === 'check_poi' && openMomentum ? OPEN_MOMENTUM_CHECK : CHECKS[key];
+}
 export type Checks = Record<CheckKey, boolean>;
 
 export const GRADES: Grade[] = ['A+', 'A', 'B', 'C', 'F'];

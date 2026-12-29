@@ -313,6 +313,13 @@ describe('multiple POIs in the prompt', () => {
     expect(text).toContain('POI FVG 15m + OB 5m + BSLQ');
   });
 
+  it('says a no-POI trade rode the trend on the open', () => {
+    const ctx = { from: null, to: null, mode: 'live' as const };
+    expect(buildReviewInput([trade({ openMomentum: true })], tag, ctx)).toContain(
+      'POI none (riding the trend on the open)',
+    );
+  });
+
   it('marks a flip zone POI', () => {
     const ctx = { from: null, to: null, mode: 'live' as const };
     expect(buildReviewInput([trade({ poiTf: '15m', poiFlipZone: true })], tag, ctx)).toContain(

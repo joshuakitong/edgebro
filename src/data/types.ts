@@ -149,6 +149,8 @@ export interface Trade {
   poi_note: string | null;
   /** The POI is a flip zone. */
   poi_flip_zone: boolean;
+  /** No POI: the trade rides the momentum off the session open. */
+  open_momentum: boolean;
   entry_model: string | null;
   entries_exits: string | null;
   killzone: string | null;

@@ -4,6 +4,9 @@ import { supabase } from '../lib/supabase';
 import { unwrap } from './queryClient';
 import type { Trade } from './types';
 
+/** The By POI type group for trades with no POI that rode the trend on the open. */
+export const OPEN_MOMENTUM_GROUP = 'No POI (trend on the open)';
+
 export interface ReportFilters {
   mode: 'live' | 'backtest';
   account: string | null;
@@ -17,8 +20,11 @@ type Row = Trade & {
   trading_day: { date: string };
 };
 
-/** The trade's POI types, first POI first, each once. */
-export function poiTypesOf(t: Pick<Trade, 'poi_type' | 'extra_pois'>): string[] {
+/** The trade's POI types, first POI first, each once; a no-POI trade groups as momentum. */
+export function poiTypesOf(
+  t: Pick<Trade, 'poi_type' | 'extra_pois'> & Partial<Pick<Trade, 'open_momentum'>>,
+): string[] {
+  if (t.open_momentum) return [OPEN_MOMENTUM_GROUP];
   const all = [t.poi_type, ...(t.extra_pois ?? []).map((p) => p.type)];
   return [...new Set(all.filter((x): x is string => !!x))];
 }

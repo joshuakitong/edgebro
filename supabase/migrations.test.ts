@@ -834,6 +834,17 @@ describe('POI flip zone', () => {
   }, 60_000);
 });
 
+describe('open momentum', () => {
+  it('defaults to false on trades', async () => {
+    const db = await freshDb();
+    const { rows } = await db.query<{ column_default: string; is_nullable: string }>(
+      "select column_default, is_nullable from information_schema.columns where table_name = 'trades' and column_name = 'open_momentum'",
+    );
+    expect(rows).toEqual([{ column_default: 'false', is_nullable: 'NO' }]);
+    await db.close();
+  }, 60_000);
+});
+
 describe('post-trade notes', () => {
   it('moves backtest post-trade journals to notes and leaves live ones', async () => {
     const MIGRATION = '20261221100000_post_notes.sql';

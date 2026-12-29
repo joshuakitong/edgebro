@@ -508,3 +508,32 @@ describe('flip zone', () => {
     expect(cols.poi_flip_zone).toBe(true);
   });
 });
+
+describe('no POI, riding the trend on the open', () => {
+  it('meets the POI check without a POI type', () => {
+    expect(withAutoChecks(draft(), []).checkPoi).toBe(false);
+    expect(withAutoChecks(draft({ openMomentum: true }), []).checkPoi).toBe(true);
+  });
+
+  it('saves the flag and drops any POI picked before the box was ticked', () => {
+    const cols = toColumns(
+      {
+        ...draft(),
+        orderType: 'sell_limit',
+        entry: '4000',
+        openMomentum: true,
+        poiType: 'FVG',
+        poiFlipZone: true,
+        extraPois: [{ tf: '5m', type: 'OB', flipZone: false }],
+      },
+      day,
+    );
+    expect(cols).toMatchObject({
+      open_momentum: true,
+      poi_tf: null,
+      poi_type: null,
+      poi_flip_zone: false,
+      extra_pois: [],
+    });
+  });
+});
