@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { poiTypesOf } from './reports';
+import { OPEN_MOMENTUM_GROUP, poiTypesOf } from './reports';
 
 describe('poiTypesOf', () => {
   it('lists every POI type once, the first POI first', () => {
@@ -14,5 +14,8 @@ describe('poiTypesOf', () => {
       }),
     ).toEqual(['FVG', 'OB']);
     expect(poiTypesOf({ poi_type: null, extra_pois: [] })).toEqual([]);
+    expect(poiTypesOf({ poi_type: null, extra_pois: [], open_momentum: true })).toEqual([
+      OPEN_MOMENTUM_GROUP,
+    ]);
   });
 });

@@ -3,6 +3,7 @@ import { tagsOfKind, useTags } from '../../data/tags';
 import { formatDay, formatTimePair, zonedToUtc } from '../../domain/time';
 import {
   CHECKS,
+  checkLabel,
   LOT_QUICK_PICKS,
   ORDER_TYPES,
   RESULTS,
@@ -395,83 +396,94 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted">Point of interest</span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              set({ extraPois: [...draft.extraPois, { tf: '', type: null, flipZone: false }] })
-            }
-          >
-            + Add POI
-          </Button>
+          {!draft.openMomentum && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                set({ extraPois: [...draft.extraPois, { tf: '', type: null, flipZone: false }] })
+              }
+            >
+              + Add POI
+            </Button>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <TimeframeSelect
-            label="POI timeframe"
-            allowEmpty
-            value={draft.poiTf}
-            onChange={(tf) => set({ poiTf: tf })}
-            className="w-24"
-          />
-          <TagPicker
-            kind="poi_type"
-            label="POI type"
-            single
-            allowAdd={false}
-            selected={poiId ? [poiId] : []}
-            onChange={(ids) => set({ poiType: labelOf(poiTypes, ids) })}
-          />
-          <Checkbox
-            label="Flip zone?"
-            checked={draft.poiFlipZone}
-            onChange={(e) => set({ poiFlipZone: e.target.checked })}
-          />
-        </div>
-        {draft.extraPois.map((poi, i) => {
-          const n = i + 2;
-          const typeId = idOf(poiTypes, poi.type);
-          const update = (patch: Partial<typeof poi>) =>
-            set({
-              extraPois: draft.extraPois.map((p, j) => (j === i ? { ...p, ...patch } : p)),
-            });
-          return (
-            // The fields wrap on their own line; the remove button stays at the top right.
-            <div key={i} className="flex items-start gap-2">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                <TimeframeSelect
-                  label={`POI ${n} timeframe`}
-                  allowEmpty
-                  value={poi.tf}
-                  onChange={(tf) => update({ tf })}
-                  className="w-24"
-                />
-                <TagPicker
-                  kind="poi_type"
-                  label={`POI ${n} type`}
-                  single
-                  allowAdd={false}
-                  selected={typeId ? [typeId] : []}
-                  onChange={(ids) => update({ type: labelOf(poiTypes, ids) })}
-                />
-                <Checkbox
-                  label="Flip zone?"
-                  aria-label={`POI ${n} flip zone`}
-                  checked={poi.flipZone}
-                  onChange={(e) => update({ flipZone: e.target.checked })}
-                />
-              </div>
-              <button
-                type="button"
-                aria-label={`Remove POI ${n}`}
-                title="Remove POI"
-                className="mt-1 grid size-7 shrink-0 place-items-center rounded text-muted hover:bg-surface-raised hover:text-loss"
-                onClick={() => set({ extraPois: draft.extraPois.filter((_, j) => j !== i) })}
-              >
-                ×
-              </button>
+        <Checkbox
+          label="No POI: riding the trend on the open"
+          checked={draft.openMomentum}
+          onChange={(e) => set({ openMomentum: e.target.checked })}
+        />
+        {!draft.openMomentum && (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <TimeframeSelect
+                label="POI timeframe"
+                allowEmpty
+                value={draft.poiTf}
+                onChange={(tf) => set({ poiTf: tf })}
+                className="w-24"
+              />
+              <TagPicker
+                kind="poi_type"
+                label="POI type"
+                single
+                allowAdd={false}
+                selected={poiId ? [poiId] : []}
+                onChange={(ids) => set({ poiType: labelOf(poiTypes, ids) })}
+              />
+              <Checkbox
+                label="Flip zone?"
+                checked={draft.poiFlipZone}
+                onChange={(e) => set({ poiFlipZone: e.target.checked })}
+              />
             </div>
-          );
-        })}
+            {draft.extraPois.map((poi, i) => {
+              const n = i + 2;
+              const typeId = idOf(poiTypes, poi.type);
+              const update = (patch: Partial<typeof poi>) =>
+                set({
+                  extraPois: draft.extraPois.map((p, j) => (j === i ? { ...p, ...patch } : p)),
+                });
+              return (
+                // The fields wrap on their own line; the remove button stays at the top right.
+                <div key={i} className="flex items-start gap-2">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <TimeframeSelect
+                      label={`POI ${n} timeframe`}
+                      allowEmpty
+                      value={poi.tf}
+                      onChange={(tf) => update({ tf })}
+                      className="w-24"
+                    />
+                    <TagPicker
+                      kind="poi_type"
+                      label={`POI ${n} type`}
+                      single
+                      allowAdd={false}
+                      selected={typeId ? [typeId] : []}
+                      onChange={(ids) => update({ type: labelOf(poiTypes, ids) })}
+                    />
+                    <Checkbox
+                      label="Flip zone?"
+                      aria-label={`POI ${n} flip zone`}
+                      checked={poi.flipZone}
+                      onChange={(e) => update({ flipZone: e.target.checked })}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Remove POI ${n}`}
+                    title="Remove POI"
+                    className="mt-1 grid size-7 shrink-0 place-items-center rounded text-muted hover:bg-surface-raised hover:text-loss"
+                    onClick={() => set({ extraPois: draft.extraPois.filter((_, j) => j !== i) })}
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+          </>
+        )}
         <Input
           aria-label="POI note"
           placeholder="POI note (optional)"
@@ -536,7 +548,7 @@ function AnalysisSection({ draft, set }: TradeFormProps) {
   );
 }
 
-function ChecklistSection({ derived }: TradeFormProps) {
+function ChecklistSection({ draft, derived }: TradeFormProps) {
   return (
     <Section
       title="Setup checklist"
@@ -557,7 +569,7 @@ function ChecklistSection({ derived }: TradeFormProps) {
                 {met ? '✓' : '·'}
               </span>
               <span className={met ? 'text-text' : 'text-muted'}>
-                {CHECKS[key]}
+                {checkLabel(key, draft.openMomentum)}
                 <span className="sr-only">{met ? ' (met)' : ' (not met)'}</span>
               </span>
             </div>

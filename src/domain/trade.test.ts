@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   biasForDirection,
+  checkLabel,
   slDistanceForRisk,
   lotForRisk,
   directionFor,
@@ -163,5 +164,13 @@ describe('lotForRisk', () => {
     expect(lotForRisk(100000, 1, 15)).toBe(0.67);
     expect(lotForRisk(100000, 0.01, 50)).toBe(0.01);
     expect(lotForRisk(100000, 1, 0)).toBeNull();
+  });
+});
+
+describe('checkLabel', () => {
+  it('reads the POI check as the momentum one on a no-POI trade', () => {
+    expect(checkLabel('check_poi')).toBe('High-probability POI');
+    expect(checkLabel('check_poi', true)).toBe('Riding the trend on the open');
+    expect(checkLabel('check_rr', true)).toBe('RR of 2 or more');
   });
 });

@@ -1,5 +1,5 @@
 import type { ReportTrade } from './reports.js';
-import { CHECKS, type CheckKey, type Result } from './trade.js';
+import { CHECKS, OPEN_MOMENTUM_CHECK, checkLabel, type CheckKey, type Result } from './trade.js';
 
 /**
  * The AI review runs in the user's own Claude chat (their plan, no API key): EdgeBro builds the
@@ -74,6 +74,7 @@ export interface ReviewRow {
   poi_type: string | null;
   poi_tf: string | null;
   poi_flip_zone?: boolean;
+  open_momentum?: boolean;
   extra_pois?: { tf: string | null; type: string | null; flip_zone?: boolean }[];
   trade_bias: string | null;
   followed_plan: boolean | null;
@@ -167,6 +168,7 @@ export function toReviewTrade(r: ReviewRow): ReviewTrade {
     poi_type: r.poi_type,
     poiTf: r.poi_tf,
     poiFlipZone: r.poi_flip_zone ?? false,
+    openMomentum: r.open_momentum ?? false,
     extraPois: (r.extra_pois ?? [])
       .filter((p) => p.type || p.tf)
       .map(
@@ -263,6 +265,8 @@ export interface ReviewTrade extends ReportTrade {
   poiTf?: string | null;
   /** The POI is a flip zone. */
   poiFlipZone?: boolean;
+  /** No POI: the trade rode the momentum off the session open. */
+  openMomentum?: boolean;
   /** POIs after the first, e.g. "OB 5m" or "OB 5m (flip zone)". */
   extraPois?: string[];
   /** The day's trend biases the bias check compares against, e.g. "HTF 4h bullish". */
@@ -304,7 +308,7 @@ export function buildReviewInput(
   const body = rows.map((t, i) => {
     const missed = (Object.keys(CHECKS) as CheckKey[])
       .filter((k) => !t.checks[k])
-      .map((k) => CHECKS[k]);
+      .map((k) => checkLabel(k, t.openMomentum));
     const label = (id: string) => tag(id)?.label ?? 'unknown tag';
     const groups = new Map<string, string[]>();
     for (const id of t.tagIds) {
@@ -318,7 +322,7 @@ export function buildReviewInput(
     const lines = [
       `#${i + 1} ${t.date} ${nyTime(t.opened_at)} NY · ${t.direction} ${t.order_type} · result ${t.result ?? 'open'}${
         t.r_multiple != null ? ` (${t.r_multiple}R)` : ''
-      } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${[`${t.poi_type ?? '?'}${t.poiTf ? ` ${t.poiTf}` : ''}${t.poiFlipZone ? ' (flip zone)' : ''}`, ...(t.extraPois ?? [])].join(' + ')}`,
+      } · rating ${t.rating ?? '?'} · killzone ${t.killzone ?? 'none'} · POI ${t.openMomentum ? `none (${OPEN_MOMENTUM_CHECK.toLowerCase()})` : [`${t.poi_type ?? '?'}${t.poiTf ? ` ${t.poiTf}` : ''}${t.poiFlipZone ? ' (flip zone)' : ''}`, ...(t.extraPois ?? [])].join(' + ')}`,
       t.tradeBias || t.dayBiases?.length || t.dayFlip
         ? `trend bias ${t.tradeBias ?? 'none'}${dayBiasText(t)}`
         : '',

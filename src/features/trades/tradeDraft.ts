@@ -62,6 +62,8 @@ export interface TradeDraft {
   extraPois: { tf: string; type: string | null; flipZone: boolean }[];
   poiNote: string;
   poiFlipZone: boolean;
+  /** No POI: the trade rides the momentum off the session open, which meets the POI check. */
+  openMomentum: boolean;
   secondaryPoiIds: string[];
   confluenceIds: string[];
   entryModel: string;
@@ -131,6 +133,7 @@ export function newDraft(
     extraPois: [],
     poiNote: '',
     poiFlipZone: false,
+    openMomentum: false,
     secondaryPoiIds: [],
     confluenceIds: [],
     entryModel: '',
@@ -195,6 +198,7 @@ export function draftFromTrade(t: TradeDetail, tags: Tag[], unit: DistUnit = '$'
     })),
     poiNote: t.poi_note ?? '',
     poiFlipZone: t.poi_flip_zone ?? false,
+    openMomentum: t.open_momentum ?? false,
     secondaryPoiIds: linked('secondary_poi'),
     confluenceIds: linked('confluence'),
     entryModel: t.entry_model ?? '',
@@ -462,14 +466,14 @@ export function validate(d: TradeDraft): string[] {
 
 /**
  * The setup checklist follows the trade's own fields: its trend bias matches one of the day's,
- * a POI type, an entry model and a killzone are picked, and the RR is 2 or more.
+ * a POI type (or no POI, riding the trend on the open), an entry model and a killzone are picked, and the RR is 2 or more.
  */
 export function withAutoChecks(d: TradeDraft, dayBiases: (Bias | null)[]): TradeDraft {
   const rr = derive(d).rr;
   return {
     ...d,
     checkBias: d.tradeBias != null && dayBiases.includes(d.tradeBias),
-    checkPoi: !!d.poiType || d.extraPois.some((p) => !!p.type),
+    checkPoi: d.openMomentum || !!d.poiType || d.extraPois.some((p) => !!p.type),
     checkEntryModel: d.confluenceIds.length > 0,
     checkKillzone: !!d.killzone,
     checkRr: rr != null && rr >= 2,
@@ -516,17 +520,21 @@ export function toColumns(
     sl: x.sl,
     tp: x.tp,
     trade_bias: d.tradeBias,
-    poi_tf: text(d.poiTf),
+    // A no-POI trade keeps no POI fields, whatever was picked before the box was ticked.
+    poi_tf: d.openMomentum ? null : text(d.poiTf),
     outcome_tf: text(d.outcomeTf),
     htf_chart_tf: text(d.htfTf),
     mtf_chart_tf: text(d.mtfTf),
     ltf_chart_tf: text(d.ltfTf),
-    poi_type: d.poiType,
-    extra_pois: d.extraPois
-      .filter((p) => p.type || p.tf)
-      .map((p) => ({ tf: text(p.tf), type: p.type, flip_zone: p.flipZone })),
+    poi_type: d.openMomentum ? null : d.poiType,
+    extra_pois: d.openMomentum
+      ? []
+      : d.extraPois
+          .filter((p) => p.type || p.tf)
+          .map((p) => ({ tf: text(p.tf), type: p.type, flip_zone: p.flipZone })),
     poi_note: text(d.poiNote),
-    poi_flip_zone: d.poiFlipZone,
+    poi_flip_zone: d.openMomentum ? false : d.poiFlipZone,
+    open_momentum: d.openMomentum,
     entry_model: text(d.entryModel),
     entries_exits: text(d.entriesExits),
     killzone: d.killzone,
